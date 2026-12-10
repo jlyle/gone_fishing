@@ -1,0 +1,14 @@
+{
+  "cane_pole": {
+    "name": "Cane Pole", "price": 0, "tension_limit": 1.0, "reel_speed": 1.0,
+    "blurb": "Grandpa's old pole. Fine for panfish."
+  },
+  "spinning": {
+    "name": "Spinning Rod", "price": 40, "tension_limit": 1.3, "reel_speed": 1.1,
+    "blurb": "A real reel. Handles bass and cats."
+  },
+  "medium_heavy": {
+    "name": "Medium-Heavy Rod", "price": 120, "tension_limit": 1.7, "reel_speed": 1.25,
+    "blurb": "Braided line. Built for gar and bowfin."
+  }
+}

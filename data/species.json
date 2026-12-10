@@ -1,58 +1,10 @@
 {
-  "bluegill": {
-    "name": "Bluegill", "min_cm": 10, "max_cm": 28, "price": 3, "fight": 0.25, "rarity": 1.0,
-    "spots": ["pond", "lake", "pier"],
-    "baits": {"cricket": 3, "nightcrawler": 2},
-    "times": {"dawn": 1.2, "day": 1.0, "dusk": 1.2, "night": 0.3},
-    "blurb": "The classic panfish. Loves crickets."
-  },
-  "redear": {
-    "name": "Redear Sunfish", "min_cm": 12, "max_cm": 30, "price": 4, "fight": 0.3, "rarity": 0.7,
-    "spots": ["pond", "lake"],
-    "baits": {"nightcrawler": 3, "cricket": 1},
-    "times": {"dawn": 1.1, "day": 1.0, "dusk": 1.0, "night": 0.4},
-    "blurb": "Shellcracker. Hugs the bottom, likes worms."
-  },
-  "warmouth": {
-    "name": "Warmouth", "min_cm": 10, "max_cm": 25, "price": 4, "fight": 0.35, "rarity": 0.5,
-    "spots": ["pond", "lake"],
-    "baits": {"nightcrawler": 1.5, "cricket": 1, "minnow": 1},
-    "times": {"dawn": 1.0, "day": 0.8, "dusk": 1.2, "night": 0.8},
-    "blurb": "Big mouth for a sunfish. Hangs around weeds."
-  },
-  "crappie": {
-    "name": "Black Crappie", "min_cm": 15, "max_cm": 38, "price": 6, "fight": 0.3, "rarity": 0.8,
-    "spots": ["lake", "pier"],
-    "baits": {"minnow": 3, "cricket": 0.5},
-    "times": {"dawn": 1.0, "day": 0.4, "dusk": 1.3, "night": 1.8},
-    "blurb": "Specks. Bite best under the pier lights at night."
-  },
-  "largemouth": {
-    "name": "Largemouth Bass", "min_cm": 25, "max_cm": 65, "price": 12, "fight": 0.65, "rarity": 0.6,
-    "spots": ["pond", "lake", "pier"],
-    "baits": {"plastic_worm": 3, "minnow": 1.5, "nightcrawler": 0.4},
-    "times": {"dawn": 1.6, "day": 0.6, "dusk": 1.4, "night": 0.5},
-    "blurb": "Florida's favorite. Dawn and dusk on a plastic worm."
-  },
-  "channel_catfish": {
-    "name": "Channel Catfish", "min_cm": 30, "max_cm": 75, "price": 10, "fight": 0.7, "rarity": 0.5,
-    "spots": ["lake", "pier"],
-    "baits": {"nightcrawler": 1.5, "minnow": 1},
-    "times": {"dawn": 0.6, "day": 0.4, "dusk": 1.0, "night": 1.8},
-    "blurb": "Night shift worker. Pulls hard."
-  },
-  "florida_gar": {
-    "name": "Florida Gar", "min_cm": 40, "max_cm": 90, "price": 5, "fight": 0.6, "rarity": 0.3,
-    "spots": ["lake"],
-    "baits": {"minnow": 1.5},
-    "times": {"dawn": 0.8, "day": 1.2, "dusk": 0.8, "night": 0.8},
-    "blurb": "Prehistoric. Basks near the surface on sunny days."
-  },
-  "bowfin": {
-    "name": "Bowfin", "min_cm": 40, "max_cm": 80, "price": 25, "fight": 0.85, "rarity": 0.12,
-    "spots": ["lake", "pier"],
-    "baits": {"minnow": 0.6, "nightcrawler": 0.3},
-    "times": {"dawn": 0.8, "day": 0.5, "dusk": 1.2, "night": 1.0},
-    "blurb": "Rare. A living fossil with a bad attitude."
-  }
+  "bluegill": {"name": "Bluegill", "min_cm": 10, "max_cm": 28, "price": 3, "fight": 0.25, "rarity": 1.0, "spots": ["pond", "lake", "pier"], "baits": {"cricket": 3, "nightcrawler": 2}, "times": {"dawn": 1.2, "day": 1.0, "dusk": 1.2, "night": 0.3}, "blurb": "The classic panfish. Loves crickets.", "color": "#4f6f6a", "shape": "round"},
+  "redear": {"name": "Redear Sunfish", "min_cm": 12, "max_cm": 30, "price": 4, "fight": 0.3, "rarity": 0.7, "spots": ["pond", "lake"], "baits": {"nightcrawler": 3, "cricket": 1}, "times": {"dawn": 1.1, "day": 1.0, "dusk": 1.0, "night": 0.4}, "blurb": "Shellcracker. Hugs the bottom, likes worms.", "color": "#8a8a4a", "shape": "round"},
+  "warmouth": {"name": "Warmouth", "min_cm": 10, "max_cm": 25, "price": 4, "fight": 0.35, "rarity": 0.5, "spots": ["pond", "lake"], "baits": {"nightcrawler": 1.5, "cricket": 1, "minnow": 1}, "times": {"dawn": 1.0, "day": 0.8, "dusk": 1.2, "night": 0.8}, "blurb": "Big mouth for a sunfish. Hangs around weeds.", "color": "#6b5a3a", "shape": "round"},
+  "crappie": {"name": "Black Crappie", "min_cm": 15, "max_cm": 38, "price": 6, "fight": 0.3, "rarity": 0.8, "spots": ["lake", "pier"], "baits": {"minnow": 3, "cricket": 0.5}, "times": {"dawn": 1.0, "day": 0.4, "dusk": 1.3, "night": 1.8}, "blurb": "Specks. Bite best under the pier lights at night.", "color": "#9a9a80", "shape": "round"},
+  "largemouth": {"name": "Largemouth Bass", "min_cm": 25, "max_cm": 65, "price": 12, "fight": 0.65, "rarity": 0.6, "spots": ["pond", "lake", "pier"], "baits": {"plastic_worm": 3, "minnow": 1.5, "nightcrawler": 0.4}, "times": {"dawn": 1.6, "day": 0.6, "dusk": 1.4, "night": 0.5}, "blurb": "Florida's favorite. Dawn and dusk on a plastic worm.", "color": "#5e7a3a", "shape": "normal"},
+  "channel_catfish": {"name": "Channel Catfish", "min_cm": 30, "max_cm": 75, "price": 10, "fight": 0.7, "rarity": 0.5, "spots": ["lake", "pier"], "baits": {"nightcrawler": 1.5, "minnow": 1}, "times": {"dawn": 0.6, "day": 0.4, "dusk": 1.0, "night": 1.8}, "blurb": "Night shift worker. Pulls hard.", "color": "#7a7f88", "shape": "normal"},
+  "florida_gar": {"name": "Florida Gar", "min_cm": 40, "max_cm": 90, "price": 5, "fight": 0.6, "rarity": 0.3, "spots": ["lake"], "baits": {"minnow": 1.5}, "times": {"dawn": 0.8, "day": 1.2, "dusk": 0.8, "night": 0.8}, "blurb": "Prehistoric. Basks near the surface on sunny days.", "color": "#7a6a4a", "shape": "long"},
+  "bowfin": {"name": "Bowfin", "min_cm": 40, "max_cm": 80, "price": 25, "fight": 0.85, "rarity": 0.12, "spots": ["lake", "pier"], "baits": {"minnow": 0.6, "nightcrawler": 0.3}, "times": {"dawn": 0.8, "day": 0.5, "dusk": 1.2, "night": 1.0}, "blurb": "Rare. A living fossil with a bad attitude.", "color": "#4e5a3a", "shape": "long"}
 }

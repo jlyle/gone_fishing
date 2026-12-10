@@ -43,6 +43,9 @@ func show_catch(species_id: String, size_cm: float) -> void:
 
 	if is_new:
 		vbox.add_child(UI.label("NEW SPECIES!", 30))
+	var art := FishArt.new(species_id, Vector2(380, 170))
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	vbox.add_child(art)
 	vbox.add_child(UI.label(str(data["name"]), 52))
 	vbox.add_child(UI.label("%.1f cm  (%.1f in)" % [size_cm, size_cm / 2.54], 36))
 	if is_record and not is_new:
@@ -55,10 +58,12 @@ func show_catch(species_id: String, size_cm: float) -> void:
 
 func _on_keep() -> void:
 	GameState.add_money(_value)
+	Sfx.play("coin")
 	closed.emit(true)
 	queue_free()
 
 
 func _on_release() -> void:
+	Sfx.play("plop")
 	closed.emit(false)
 	queue_free()

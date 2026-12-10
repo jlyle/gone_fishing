@@ -13,8 +13,11 @@ const MINUTES_PER_REAL_SECOND := 1.0
 var species: Dictionary = {}
 var baits: Dictionary = {}
 var spots: Dictionary = {}
+var rods: Dictionary = {}
 
 # Player progress
+var owned_rods: Array = ["cane_pole"]
+var current_rod: String = "cane_pole"
 var money: int = 20
 var bait_inventory: Dictionary = {"nightcrawler": 10}
 var current_bait: String = "nightcrawler"
@@ -28,6 +31,7 @@ func _ready() -> void:
 	species = _load_json("res://data/species.json")
 	baits = _load_json("res://data/baits.json")
 	spots = _load_json("res://data/spots.json")
+	rods = _load_json("res://data/rods.json")
 	load_game()
 
 
@@ -131,6 +135,29 @@ func dig_worms() -> void:
 	save_game()
 
 
+# --- Rods ----------------------------------------------------------------
+
+## Stats of the equipped rod. tension_limit: how much strain before the
+## line snaps (1.0 = cane pole). reel_speed: multiplier on reeling.
+func rod() -> Dictionary:
+	return rods.get(current_rod, {"name": "Cane Pole", "tension_limit": 1.0, "reel_speed": 1.0})
+
+
+func owns_rod(rod_id: String) -> bool:
+	return owned_rods.has(rod_id)
+
+
+## Buys the rod if needed, then equips it.
+func buy_rod(rod_id: String) -> bool:
+	if not owns_rod(rod_id):
+		if not spend(int(rods[rod_id]["price"])):
+			return false
+		owned_rods.append(rod_id)
+	current_rod = rod_id
+	save_game()
+	return true
+
+
 # --- Spots ---------------------------------------------------------------
 
 func unlock_spot(spot_id: String) -> bool:
@@ -178,6 +205,8 @@ func save_game() -> void:
 		"current_spot": current_spot,
 		"unlocked_spots": unlocked_spots,
 		"journal": journal,
+		"owned_rods": owned_rods,
+		"current_rod": current_rod,
 		"game_minutes": game_minutes,
 	}, "  "))
 
@@ -192,6 +221,8 @@ func load_game() -> void:
 	current_spot = str(data.get("current_spot", current_spot))
 	unlocked_spots = data.get("unlocked_spots", unlocked_spots)
 	journal = data.get("journal", journal)
+	owned_rods = data.get("owned_rods", owned_rods)
+	current_rod = str(data.get("current_rod", current_rod))
 	game_minutes = float(data.get("game_minutes", game_minutes))
 
 
