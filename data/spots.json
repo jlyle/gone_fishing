@@ -1,0 +1,5 @@
+{
+  "pond": {"name": "Neighborhood Pond", "price": 0, "bite_speed": 1.2},
+  "lake": {"name": "Lake Shoreline", "price": 60, "bite_speed": 1.0},
+  "pier": {"name": "Lighted Fishing Pier", "price": 150, "bite_speed": 0.9}
+}

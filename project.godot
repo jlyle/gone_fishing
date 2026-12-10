@@ -1,0 +1,28 @@
+; Engine configuration file.
+; Slack Line — a cozy bank-fishing game for Android.
+
+config_version=5
+
+[application]
+
+config/name="Slack Line"
+config/description="A cozy bank-fishing game."
+run/main_scene="res://scenes/title/title.tscn"
+config/features=PackedStringArray("4.4", "Mobile")
+
+[autoload]
+
+GameState="*res://scripts/autoload/game_state.gd"
+
+[display]
+
+window/size/viewport_width=720
+window/size/viewport_height=1280
+window/stretch/mode="canvas_items"
+window/stretch/aspect="expand"
+window/handheld/orientation=1
+
+[rendering]
+
+renderer/rendering_method="mobile"
+textures/vram_compression/import_etc2_astc=true

@@ -1,0 +1,6 @@
+{
+  "nightcrawler": {"name": "Nightcrawler", "price": 5, "pack": 10},
+  "cricket": {"name": "Cricket", "price": 6, "pack": 10},
+  "minnow": {"name": "Live Minnow", "price": 10, "pack": 8},
+  "plastic_worm": {"name": "Plastic Worm", "price": 12, "pack": 5}
+}
