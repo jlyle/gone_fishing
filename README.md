@@ -5,7 +5,7 @@ A cozy bank-fishing game for Android, built with Godot 4.4+.
 ## Run it
 
 1. Open Godot 4.4 or newer → **Import** → pick this folder's `project.godot`.
-2. Press **F5**. On desktop the mouse acts as your finger.
+2. Press **F5**. On desktop the mouse acts as your finger, and the window opens at 405×720 so it fits a laptop screen. Phones use their full screen.
 
 After a `git pull` that adds new scripts or art, open the editor once (`godot -e`) or run `godot --headless --import` before running the game from the terminal. Otherwise new classes show up as "not declared".
 
