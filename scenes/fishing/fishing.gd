@@ -4,6 +4,8 @@ extends Control
 ## Tap during NIBBLE spooks the fish. Miss the BITE window and it's gone.
 ## While REELING: hold to reel (tension rises), let go to ease off (fish pulls back).
 ## The equipped rod raises the snap limit and reels faster.
+##
+## Layers, back to front: Scenery, line, bobber, SceneryFront (bank + rod), HUD.
 
 enum State { READY, CASTING, WAITING, NIBBLE, BITE, REELING, RESULT }
 
@@ -15,21 +17,28 @@ const BITE_WINDOW := 0.8
 const START_PROGRESS := 0.15
 const REEL_SPEED := 0.18
 const REEL_CLICK_INTERVAL := 0.12
+const HALF := Vector2(14, 14)  # bobber box half-size
 
 var state: State = State.READY
 
-# Layout (computed from screen size so tall phones work)
+# Layout (from Scenery.layout so it matches the art)
 var _screen := Vector2.ZERO
+var _scale := 1.0
 var _shore_y := 0.0
 var _far_y := 0.0
 
 # Nodes
 var _scenery: Scenery
+var _front: SceneryFront
+var _line: FishingLine
 var _bobber: BobberArt
-var _hud: Label
+var _spot_label: Label
+var _sub_label: Label
+var _money_label: Label
+var _toast: PanelContainer
 var _status: Label
 var _bait_button: Button
-var _reel_box: VBoxContainer
+var _reel_panel: PanelContainer
 var _tension_bar: ProgressBar
 var _progress_bar: ProgressBar
 var _bobber_tween: Tween
@@ -48,13 +57,16 @@ var _click_timer := 0.0
 var _rod_limit := 1.0
 var _rod_speed := 1.0
 var _bobber_rest := Vector2.ZERO
+var _shadow := 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_screen = get_viewport_rect().size
-	_shore_y = _screen.y - Scenery.SHORE_HEIGHT - 40.0
-	_far_y = _screen.y * 0.28
+	var L := Scenery.layout(GameState.current_spot, _screen)
+	_scale = L["scale"]
+	_shore_y = float(L["shore_y"]) - 30.0 * _scale
+	_far_y = float(L["horizon"]) + 60.0 * _scale
 	_build_ui()
 	_set_state(State.READY)
 
@@ -71,73 +83,109 @@ func _build_ui() -> void:
 	add_child(_scenery)
 	_scenery.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
+	_line = FishingLine.new()
+	add_child(_line)
+	_line.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 	_bobber = BobberArt.new()
 	add_child(_bobber)
 
-	_hud = _outlined(UI.label("", 28))
-	add_child(_hud)
-	_hud.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_hud.offset_top = 20.0
-	_hud.offset_bottom = 150.0
+	_front = SceneryFront.new()
+	_front.spot_id = GameState.current_spot
+	add_child(_front)
+	_front.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	_status = _outlined(UI.label("", 34))
-	add_child(_status)
-	_status.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_status.offset_top = 165.0
-	_status.offset_bottom = 285.0
-	_status.offset_left = 30.0
-	_status.offset_right = -30.0
+	# Top-left: where and when
+	var info := UI.panel(&"HudPanel")
+	add_child(info)
+	info.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	info.offset_left = 20.0
+	info.offset_right = -230.0
+	info.offset_top = 24.0
+	var info_box := VBoxContainer.new()
+	info_box.add_theme_constant_override("separation", -4)
+	info.add_child(info_box)
+	_spot_label = UI.label("", 24, Color.WHITE, true)
+	_spot_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info_box.add_child(_spot_label)
+	_sub_label = UI.label("", 19, Color(0.85, 0.9, 0.95))
+	_sub_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	info_box.add_child(_sub_label)
 
-	_reel_box = VBoxContainer.new()
-	_reel_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(_reel_box)
-	_reel_box.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
-	_reel_box.offset_top = 295.0
-	_reel_box.offset_left = 60.0
-	_reel_box.offset_right = -60.0
-	_reel_box.add_child(_outlined(UI.label("Tension", 24)))
+	# Top-right: money
+	var money := UI.panel(&"HudPanel")
+	add_child(money)
+	money.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
+	money.offset_left = -200.0
+	money.offset_right = -20.0
+	money.offset_top = 24.0
+	_money_label = UI.label("", 30, UITheme.GOLD, true)
+	money.add_child(_money_label)
+
+	# Status toast
+	_toast = UI.panel(&"Toast")
+	add_child(_toast)
+	_toast.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_toast.offset_left = 70.0
+	_toast.offset_right = -70.0
+	_toast.offset_top = 132.0
+	_status = UI.label("", 24, UITheme.INK, true)
+	_toast.add_child(_status)
+
+	# Reel meters
+	_reel_panel = UI.panel(&"HudPanel")
+	add_child(_reel_panel)
+	_reel_panel.set_anchors_and_offsets_preset(Control.PRESET_TOP_WIDE)
+	_reel_panel.offset_left = 70.0
+	_reel_panel.offset_right = -70.0
+	_reel_panel.offset_top = 250.0
+	var meters := VBoxContainer.new()
+	meters.add_theme_constant_override("separation", 6)
+	_reel_panel.add_child(meters)
+	meters.add_child(UI.label("Tension", 20, Color.WHITE, true))
 	_tension_bar = _make_bar()
-	_reel_box.add_child(_tension_bar)
-	_reel_box.add_child(_outlined(UI.label("Reeled in", 24)))
+	meters.add_child(_tension_bar)
+	meters.add_child(UI.label("Reeled in", 20, Color.WHITE, true))
 	_progress_bar = _make_bar()
-	_reel_box.add_child(_progress_bar)
+	meters.add_child(_progress_bar)
 
+	# Bottom buttons
 	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 20)
+	bar.add_theme_constant_override("separation", 16)
 	add_child(bar)
 	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -140.0
-	bar.offset_bottom = -30.0
-	bar.offset_left = 30.0
-	bar.offset_right = -30.0
-	var back := UI.button("Map", _on_back, 30)
-	back.custom_minimum_size = Vector2(160, 96)
+	bar.offset_top = -132.0
+	bar.offset_bottom = -32.0
+	bar.offset_left = 24.0
+	bar.offset_right = -24.0
+	var back := UI.button("Map", _on_back, 28, &"SecondaryButton")
+	back.custom_minimum_size = Vector2(150, 92)
 	bar.add_child(back)
-	_bait_button = UI.button("", _on_bait_pressed, 28)
+	_bait_button = UI.button("", _on_bait_pressed, 26)
+	_bait_button.custom_minimum_size = Vector2(0, 92)
 	_bait_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	bar.add_child(_bait_button)
 
 
-func _outlined(l: Label) -> Label:
-	l.add_theme_color_override("font_outline_color", Color(0, 0, 0, 0.85))
-	l.add_theme_constant_override("outline_size", 8)
-	return l
-
-
 func _make_bar() -> ProgressBar:
 	var b := ProgressBar.new()
-	b.custom_minimum_size = Vector2(0, 36)
+	b.custom_minimum_size = Vector2(0, 28)
 	b.show_percentage = false
 	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	return b
 
 
+func _show_status(text: String) -> void:
+	_status.text = text
+	_toast.visible = text != ""
+
+
 func _update_hud() -> void:
 	var spot: Dictionary = GameState.spots[GameState.current_spot]
-	_hud.text = "%s\n%s %s    $%d\nRod: %s" % [
-		spot["name"], GameState.clock_text(), GameState.time_of_day(), GameState.money,
-		GameState.rod()["name"]]
-	_bait_button.text = "Bait: %s (x%d)" % [
+	_spot_label.text = str(spot["name"])
+	_sub_label.text = "%s  ·  %s" % [GameState.clock_text(), GameState.rod()["name"]]
+	_money_label.text = "$ %d" % GameState.money
+	_bait_button.text = "Bait: %s  ×%d" % [
 		GameState.bait_name(GameState.current_bait), GameState.bait_count(GameState.current_bait)]
 	_bait_button.disabled = state != State.READY
 
@@ -180,7 +228,7 @@ func _on_bait_pressed() -> void:
 
 
 func _on_back() -> void:
-	get_tree().change_scene_to_file("res://scenes/map/spot_map.tscn")
+	Fade.go("res://scenes/map/spot_map.tscn")
 
 
 # --- Loop ----------------------------------------------------------------
@@ -215,24 +263,55 @@ func _process(delta: float) -> void:
 				_finish("Missed it. Tap when the bobber goes under.")
 		State.REELING:
 			_update_reel(delta)
+	_update_visuals(delta)
+
+
+## Line, rod bend, bobber tint and the fish shadow.
+func _update_visuals(delta: float) -> void:
+	var p := Scenery.palette_now()
+	_bobber.tint = p["tint"]
+	var reeling := state == State.REELING
+	_front.rod_bend = lerpf(_front.rod_bend, clampf(_tension, 0.0, 1.0) if reeling else 0.0, 10.0 * delta)
+
+	_line.visible = _bobber.visible
+	if _line.visible:
+		_line.from = _front.rod_tip()
+		_line.to = _bobber_center() + Vector2(0, -12)
+		var target_slack := 1.0
+		if reeling:
+			target_slack = clampf(0.5 - _tension * 0.6, 0.0, 1.0)
+		elif state == State.CASTING:
+			target_slack = 0.3
+		_line.slack = lerpf(_line.slack, target_slack, 8.0 * delta)
+		_line.color = Color(1, 1, 1, 0.55) * Color(p["tint"])
+		_line.queue_redraw()
+
+	var want := 0.0
+	if state == State.NIBBLE or state == State.BITE:
+		want = 1.0
+	elif state == State.WAITING and _hooked_species != "" and _timer < 1.5:
+		want = 0.5
+	_shadow = lerpf(_shadow, want, 3.0 * delta)
+	_scenery.shadow_alpha = _shadow
+	_scenery.shadow_pos = _bobber_center() + Vector2(sin(Time.get_ticks_msec() / 700.0) * 26.0, 30.0) * _scale
 
 
 func _cast(power: float) -> void:
 	if not GameState.use_bait():
-		_status.text = "Out of bait. Visit the tackle shop."
+		_show_status("Out of bait. Visit the tackle shop.")
 		return
 	_set_state(State.CASTING)
 	Sfx.play("cast")
 	_cast_power = power
 	var target := Vector2(
-		_screen.x * 0.5 + randf_range(-80.0, 80.0) - 14.0,
-		lerpf(_shore_y - 100.0, _far_y, power))
-	_bobber.position = Vector2(_screen.x * 0.5 - 14.0, _shore_y)
+		_screen.x * 0.5 + randf_range(-110.0, 60.0) * _scale,
+		lerpf(_shore_y - 100.0 * _scale, _far_y, power)) - HALF
+	_bobber.position = _front.rod_tip() - HALF
 	_bobber.modulate = Color.WHITE
 	_bobber.visible = true
 	_kill_tween()
 	_bobber_tween = create_tween()
-	_bobber_tween.tween_property(_bobber, "position", target, 0.5) \
+	_bobber_tween.tween_property(_bobber, "position", target, 0.55) \
 		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_bobber_tween.finished.connect(_on_cast_landed.bind(target))
 
@@ -264,15 +343,17 @@ func _update_reel(delta: float) -> void:
 			_tension += fight * 0.3 / _rod_limit
 			Sfx.play("drag", -4.0)
 			Input.vibrate_handheld(40)
+			_scenery.splash(_bobber_center())
 	else:
 		_tension = maxf(0.0, _tension - 0.7 * delta)
 		_progress -= (0.04 + fight * 0.08) * delta
 
 	_tension_bar.value = _tension * 100.0
 	_progress_bar.value = _progress * 100.0
-	_tension_bar.modulate = Color(1, 0.3, 0.3) if _tension > 0.75 else Color.WHITE
-	_bobber.position = _bobber_rest.lerp(
-		Vector2(_screen.x * 0.5 - 14.0, _shore_y), clampf(_progress, 0.0, 1.0))
+	_tension_bar.modulate = Color(1.0, 0.45, 0.35) if _tension > 0.75 else Color.WHITE
+	var home := Vector2(_screen.x * 0.5, _shore_y) - HALF
+	_bobber.position = _bobber_rest.lerp(home, clampf(_progress, 0.0, 1.0)) \
+		+ Vector2(sin(Time.get_ticks_msec() / 90.0) * 3.0 * _tension, 0.0)
 
 	if _tension >= 1.0:
 		_finish("Snap! The line broke.\nA stronger rod would help.", "snap")
@@ -303,25 +384,26 @@ func _finish(message: String, sound: String = "") -> void:
 	if sound != "":
 		Sfx.play(sound)
 	_set_state(State.READY)
-	_status.text = message + "\nSwipe up to cast again."
+	_show_status(message + "\nSwipe up to cast again.")
 
 
 func _set_state(new_state: State) -> void:
 	state = new_state
-	_reel_box.visible = state == State.REELING
+	_reel_panel.visible = state == State.REELING
 	match state:
 		State.READY:
 			_kill_tween()
 			_bobber.visible = false
-			_status.text = "Swipe up to cast.\nLonger swipe = farther cast."
+			_tension = 0.0
+			_show_status("Swipe up to cast")
 		State.CASTING:
-			_status.text = ""
+			_show_status("")
 		State.WAITING:
-			_status.text = "Waiting..."
+			_show_status("Waiting for a bite…")
 		State.NIBBLE:
-			_status.text = "Something's nibbling... wait for it."
+			_show_status("Something's nibbling… wait for it")
 		State.BITE:
-			_status.text = "BITE! Tap now!"
+			_show_status("BITE! Tap now!")
 			Sfx.play("bite")
 			_scenery.splash(_bobber_center())
 			_dip_bobber()
@@ -337,20 +419,21 @@ func _set_state(new_state: State) -> void:
 			_progress = START_PROGRESS
 			_surge_timer = 0.5
 			_click_timer = 0.0
-			_status.text = "Hold to reel. Let go when tension runs red."
+			_show_status("Hold to reel · let go when it's red")
 		State.RESULT:
-			_status.text = ""
+			_show_status("")
 
 
 # --- Bobber animation ----------------------------------------------------
 
 func _bobber_center() -> Vector2:
-	return _bobber.position + Vector2(14, 14)
+	return _bobber.position + HALF
 
 
 func _twitch_bobber() -> void:
 	Sfx.play("nibble", -6.0, randf_range(0.9, 1.1))
 	Input.vibrate_handheld(25)
+	_scenery.splash(_bobber_center())
 	_kill_tween()
 	_bobber_tween = create_tween()
 	_bobber_tween.tween_property(_bobber, "position:y", _bobber_rest.y + 6.0, 0.08)
