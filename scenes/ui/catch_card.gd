@@ -50,13 +50,24 @@ func show_catch(species_id: String, size_cm: float) -> void:
 	vbox.add_child(UI.label(str(data["name"]), 48, UITheme.INK, true))
 	vbox.add_child(UI.label("%.1f cm  ·  %.1f in" % [size_cm, size_cm / 2.54], 30, UITheme.TEAL, true))
 	vbox.add_child(UI.label(str(data["blurb"]), 24, Color(UITheme.INK, 0.7)))
+
+	# Weekly tournament
+	var tour := GameState.tournament_catch(species_id, size_cm, GameState.time_of_day())
+	if bool(tour["counted"]):
+		var t := GameState.tournament()
+		var line := "%s: %s" % [t["title"], GameState.tournament_progress_text()]
+		vbox.add_child(UI.label(line, 22, UITheme.TEAL, true))
+		if bool(tour["new_tier"]):
+			var medal: String = GameState.tier_names[int(tour["tier"]) - 1]
+			vbox.add_child(UI.label("%s medal!  +$%d" % [medal, int(tour["prize"])], 28, UITheme.ORANGE_DARK, true))
+			Sfx.play("coin")
 	vbox.add_child(UI.gap(8))
 
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 16)
 	vbox.add_child(row)
-	# TODO: give release a reward (reputation, lucky streak, etc.)
-	var release := UI.button("Release", _on_release, 30, &"SecondaryButton")
+	# Releasing builds a lucky streak (see GameState.add_luck)
+	var release := UI.button("Release  +luck", _on_release, 28, &"SecondaryButton")
 	release.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(release)
 	var keep := UI.button("Keep  $%d" % _value, _on_keep, 30)
@@ -77,6 +88,7 @@ func _on_keep() -> void:
 
 
 func _on_release() -> void:
+	GameState.add_luck()
 	Sfx.play("plop")
 	closed.emit(false)
 	queue_free()

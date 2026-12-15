@@ -1,0 +1,22 @@
+{
+  "winter": {
+    "name": "Winter", "months": [12, 1, 2],
+    "tagline": "Crappie are schooling up. Specks bite best in the cool months.",
+    "fish": {"crappie": 1.8, "bluegill": 0.8, "largemouth": 0.9, "channel_catfish": 0.7, "florida_gar": 0.6}
+  },
+  "spring": {
+    "name": "Spring", "months": [3, 4, 5],
+    "tagline": "Bass are on the beds and the bream are spawning.",
+    "fish": {"largemouth": 1.7, "bluegill": 1.4, "redear": 1.6, "warmouth": 1.2}
+  },
+  "summer": {
+    "name": "Summer", "months": [6, 7, 8],
+    "tagline": "Hot days, hungry cats. Fish early or late.",
+    "fish": {"channel_catfish": 1.8, "florida_gar": 1.5, "bowfin": 1.4, "largemouth": 0.8, "crappie": 0.7}
+  },
+  "fall": {
+    "name": "Fall", "months": [9, 10, 11],
+    "tagline": "Cooling water wakes everything up.",
+    "fish": {"largemouth": 1.3, "crappie": 1.3, "bluegill": 1.2, "bowfin": 1.2}
+  }
+}
