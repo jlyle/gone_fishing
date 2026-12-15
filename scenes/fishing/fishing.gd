@@ -17,6 +17,7 @@ const BITE_WINDOW := 0.8
 const START_PROGRESS := 0.15
 const REEL_SPEED := 0.18
 const REEL_CLICK_INTERVAL := 0.12
+const RETRIEVE_SPEED := 240.0  # px/s when reeling in an empty line
 const HALF := Vector2(14, 14)  # bobber box half-size
 
 var state: State = State.READY
@@ -150,9 +151,6 @@ func _build_ui() -> void:
 	var meters := VBoxContainer.new()
 	meters.add_theme_constant_override("separation", 6)
 	_reel_panel.add_child(meters)
-	meters.add_child(UI.label("Tension", 20, Color.WHITE, true))
-	_tension_bar = _make_bar()
-	meters.add_child(_tension_bar)
 	meters.add_child(UI.label("Reeled in", 20, Color.WHITE, true))
 	_progress_bar = _make_bar()
 	meters.add_child(_progress_bar)
@@ -194,6 +192,15 @@ func _build_ui() -> void:
 	_reel_button.button_down.connect(_on_reel_down)
 	_reel_button.button_up.connect(_on_reel_up)
 	big.add_child(_reel_button)
+	# Tension meter sits along the bottom of the Reel button
+	_tension_bar = _make_bar()
+	_tension_bar.custom_minimum_size = Vector2(0, 14)
+	_reel_button.add_child(_tension_bar)
+	_tension_bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	_tension_bar.offset_left = 22.0
+	_tension_bar.offset_right = -22.0
+	_tension_bar.offset_top = -28.0
+	_tension_bar.offset_bottom = -14.0
 
 
 func _make_bar() -> ProgressBar:
@@ -223,7 +230,7 @@ func _update_hud() -> void:
 	_reel_button.disabled = state == State.READY or state == State.CASTING or state == State.RESULT
 	match state:
 		State.WAITING:
-			_reel_button.text = "Reel in"
+			_reel_button.text = "Hold to reel in"
 		State.BITE:
 			_reel_button.text = "Hook it!"
 		_:
@@ -232,6 +239,10 @@ func _update_hud() -> void:
 	if state == State.BITE:
 		var pulse := 1.0 + 0.35 * absf(sin(Time.get_ticks_msec() / 80.0))
 		_reel_button.modulate = Color(pulse, pulse, pulse)
+	elif state == State.REELING and _tension > 0.75:
+		# Flash red as the line nears breaking
+		var f := absf(sin(Time.get_ticks_msec() / 70.0)) * clampf((_tension - 0.75) * 4.0, 0.0, 1.0)
+		_reel_button.modulate = Color.WHITE.lerp(Color(1.6, 0.55, 0.5), f)
 	else:
 		_reel_button.modulate = Color.WHITE
 
@@ -246,7 +257,7 @@ func _on_cast_pressed() -> void:
 func _on_reel_down() -> void:
 	match state:
 		State.WAITING:
-			_finish("Reeled in.", "reel_click")
+			_holding = true
 		State.NIBBLE:
 			_finish("Too early. It spooked.", "plop")
 		State.BITE:
@@ -276,6 +287,10 @@ func _process(delta: float) -> void:
 	_update_hud()
 	match state:
 		State.WAITING:
+			if _holding:
+				_retrieve(delta)
+				if state != State.WAITING:
+					return
 			_timer -= delta
 			if _timer <= 0.0:
 				if _hooked_species == "":
@@ -285,6 +300,9 @@ func _process(delta: float) -> void:
 					_timer = 0.0
 					_set_state(State.NIBBLE)
 		State.NIBBLE:
+			if _holding:
+				_finish("You pulled it away. It spooked.", "plop")
+				return
 			_timer -= delta
 			if _timer <= 0.0:
 				if _nibbles_left > 0:
@@ -297,7 +315,7 @@ func _process(delta: float) -> void:
 		State.BITE:
 			_timer -= delta
 			if _timer <= 0.0:
-				_finish("Missed it. Tap when the bobber goes under.")
+				_finish("Missed it. Tap Reel when the bobber goes under.")
 		State.REELING:
 			_update_reel(delta)
 	_update_visuals(delta)
@@ -396,11 +414,37 @@ func _update_reel(delta: float) -> void:
 		+ Vector2(sin(Time.get_ticks_msec() / 90.0) * 3.0 * _tension, 0.0)
 
 	if _tension >= 1.0:
-		_finish("Snap! The line broke.\nA stronger rod would help.", "snap")
+		_break_something()
 	elif _progress <= 0.0:
 		_finish("It threw the hook and got away.", "plop")
 	elif _progress >= 1.0:
 		_land_fish()
+
+
+## Too much tension: the line snaps, or a bought rod may break.
+## Harder overshoots (from a fish's surge) make a rod break more likely.
+func _break_something() -> void:
+	Input.vibrate_handheld(300)
+	var chance := 0.15 + clampf((_tension - 1.0) * 2.0, 0.0, 0.5)
+	if GameState.current_rod != "cane_pole" and randf() < chance:
+		var broken := GameState.break_rod()
+		_finish("Crack! Your %s broke.\nBack to the cane pole." % broken, "snap")
+	else:
+		_finish("Snap! The line broke.\nA stronger rod would help.", "snap")
+
+
+## Reeling in an empty line: the bobber drifts toward the bank while held.
+func _retrieve(delta: float) -> void:
+	var home := Vector2(_screen.x * 0.5, _shore_y) - HALF
+	_kill_tween()
+	_bobber_rest = _bobber_rest.move_toward(home, RETRIEVE_SPEED * _scale * delta)
+	_bobber.position = _bobber_rest
+	_click_timer -= delta
+	if _click_timer <= 0.0:
+		_click_timer = REEL_CLICK_INTERVAL
+		Sfx.play("reel_click", -10.0, randf_range(0.95, 1.05))
+	if _bobber_rest.distance_to(home) < 4.0:
+		_finish("Reeled in.")
 
 
 func _land_fish() -> void:
@@ -432,6 +476,7 @@ func _finish(message: String, sound: String = "") -> void:
 func _set_state(new_state: State) -> void:
 	state = new_state
 	_reel_panel.visible = state == State.REELING
+	_tension_bar.visible = state == State.REELING
 	match state:
 		State.READY:
 			_kill_tween()
