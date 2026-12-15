@@ -43,6 +43,8 @@ static func build() -> Theme:
 	_button(t, "Button", ORANGE, Color.WHITE, 30)
 	t.set_type_variation("SecondaryButton", "Button")
 	_button(t, "SecondaryButton", CREAM, INK, 30)
+	t.set_type_variation("ReelButton", "Button")
+	_button(t, "ReelButton", TEAL, Color.WHITE, 30)
 	t.set_type_variation("CardButton", "Button")
 	_button(t, "CardButton", CREAM, INK, 28)
 	# Locked cards stay solid so the scenery doesn't show through

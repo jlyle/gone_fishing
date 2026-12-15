@@ -1,8 +1,10 @@
 extends Control
-## The core loop:
-##   READY --swipe up--> CASTING --> WAITING --> NIBBLE --> BITE --tap--> REELING --> RESULT
-## Tap during NIBBLE spooks the fish. Miss the BITE window and it's gone.
-## While REELING: hold to reel (tension rises), let go to ease off (fish pulls back).
+## The core loop, driven by two buttons at the bottom:
+##   READY --Cast--> CASTING --> WAITING --> NIBBLE --> BITE --Reel--> REELING --> RESULT
+## Cast sends the bobber a random direction and distance.
+## Reel: while WAITING it pulls the line back in; during NIBBLE it spooks the fish;
+## at BITE it sets the hook; while REELING, hold it to reel (tension rises) and
+## let go to ease off (the fish pulls back).
 ## The equipped rod raises the snap limit and reels faster.
 ##
 ## Layers, back to front: Scenery, line, bobber, SceneryFront (bank + rod), HUD.
@@ -11,8 +13,6 @@ enum State { READY, CASTING, WAITING, NIBBLE, BITE, REELING, RESULT }
 
 const CatchCardScene := preload("res://scenes/ui/catch_card.tscn")
 
-const MIN_SWIPE := 80.0
-const MAX_SWIPE := 700.0
 const BITE_WINDOW := 0.8
 const START_PROGRESS := 0.15
 const REEL_SPEED := 0.18
@@ -39,13 +39,14 @@ var _luck_label: Label
 var _toast: PanelContainer
 var _status: Label
 var _bait_button: Button
+var _cast_button: Button
+var _reel_button: Button
 var _reel_panel: PanelContainer
 var _tension_bar: ProgressBar
 var _progress_bar: ProgressBar
 var _bobber_tween: Tween
 
 # Round state
-var _press_pos := Vector2.ZERO
 var _holding := false
 var _timer := 0.0
 var _cast_power := 0.0
@@ -156,22 +157,43 @@ func _build_ui() -> void:
 	_progress_bar = _make_bar()
 	meters.add_child(_progress_bar)
 
-	# Bottom buttons
-	var bar := HBoxContainer.new()
-	bar.add_theme_constant_override("separation", 16)
-	add_child(bar)
-	bar.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
-	bar.offset_top = -132.0
-	bar.offset_bottom = -32.0
-	bar.offset_left = 24.0
-	bar.offset_right = -24.0
-	var back := UI.button("Map", _on_back, 28, &"SecondaryButton")
-	back.custom_minimum_size = Vector2(150, 92)
-	bar.add_child(back)
-	_bait_button = UI.button("", _on_bait_pressed, 26)
-	_bait_button.custom_minimum_size = Vector2(0, 92)
+	# Bottom controls: Map + Bait on a small row, big Cast + Reel below
+	var controls := VBoxContainer.new()
+	controls.add_theme_constant_override("separation", 14)
+	add_child(controls)
+	controls.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	controls.offset_top = -250.0
+	controls.offset_bottom = -28.0
+	controls.offset_left = 24.0
+	controls.offset_right = -24.0
+
+	var small := HBoxContainer.new()
+	small.add_theme_constant_override("separation", 14)
+	controls.add_child(small)
+	var back := UI.button("Map", _on_back, 24, &"SecondaryButton")
+	back.custom_minimum_size = Vector2(130, 72)
+	small.add_child(back)
+	_bait_button = UI.button("", _on_bait_pressed, 22, &"SecondaryButton")
+	_bait_button.custom_minimum_size = Vector2(0, 72)
 	_bait_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	bar.add_child(_bait_button)
+	small.add_child(_bait_button)
+
+	var big := HBoxContainer.new()
+	big.add_theme_constant_override("separation", 16)
+	controls.add_child(big)
+	_cast_button = UI.button("Cast", _on_cast_pressed, 36)
+	_cast_button.custom_minimum_size = Vector2(0, 120)
+	_cast_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	big.add_child(_cast_button)
+	_reel_button = Button.new()
+	_reel_button.text = "Reel"
+	_reel_button.theme_type_variation = &"ReelButton"
+	_reel_button.add_theme_font_size_override("font_size", 36)
+	_reel_button.custom_minimum_size = Vector2(0, 120)
+	_reel_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_reel_button.button_down.connect(_on_reel_down)
+	_reel_button.button_up.connect(_on_reel_up)
+	big.add_child(_reel_button)
 
 
 func _make_bar() -> ProgressBar:
@@ -197,39 +219,45 @@ func _update_hud() -> void:
 	_bait_button.text = "Bait: %s  ×%d" % [
 		GameState.bait_name(GameState.current_bait), GameState.bait_count(GameState.current_bait)]
 	_bait_button.disabled = state != State.READY
+	_cast_button.disabled = state != State.READY
+	_reel_button.disabled = state == State.READY or state == State.CASTING or state == State.RESULT
+	match state:
+		State.WAITING:
+			_reel_button.text = "Reel in"
+		State.BITE:
+			_reel_button.text = "Hook it!"
+		_:
+			_reel_button.text = "Reel"
+	# Make the Reel button pulse when a fish bites
+	if state == State.BITE:
+		var pulse := 1.0 + 0.35 * absf(sin(Time.get_ticks_msec() / 80.0))
+		_reel_button.modulate = Color(pulse, pulse, pulse)
+	else:
+		_reel_button.modulate = Color.WHITE
 
 
 # --- Input ---------------------------------------------------------------
 
-func _unhandled_input(event: InputEvent) -> void:
-	# Touches arrive as mouse events (Godot's default "emulate mouse from touch"),
-	# so this works the same on desktop and phone.
-	var mb := event as InputEventMouseButton
-	if mb == null or mb.button_index != MOUSE_BUTTON_LEFT:
-		return
-	if mb.pressed:
-		_holding = true
-		_press_pos = mb.position
-		_on_tap()
-	else:
-		_holding = false
-		_on_release(mb.position)
+func _on_cast_pressed() -> void:
+	if state == State.READY:
+		_cast(randf_range(0.15, 1.0))
 
 
-func _on_tap() -> void:
+func _on_reel_down() -> void:
 	match state:
+		State.WAITING:
+			_finish("Reeled in.", "reel_click")
 		State.NIBBLE:
 			_finish("Too early. It spooked.", "plop")
 		State.BITE:
+			_holding = true
 			_set_state(State.REELING)
+		State.REELING:
+			_holding = true
 
 
-func _on_release(pos: Vector2) -> void:
-	if state != State.READY:
-		return
-	var swipe_up := _press_pos.y - pos.y
-	if swipe_up > MIN_SWIPE:
-		_cast(clampf((swipe_up - MIN_SWIPE) / (MAX_SWIPE - MIN_SWIPE), 0.0, 1.0))
+func _on_reel_up() -> void:
+	_holding = false
 
 
 func _on_bait_pressed() -> void:
@@ -312,8 +340,9 @@ func _cast(power: float) -> void:
 	_set_state(State.CASTING)
 	Sfx.play("cast")
 	_cast_power = power
+	# Random direction across the water and the given distance
 	var target := Vector2(
-		_screen.x * 0.5 + randf_range(-110.0, 60.0) * _scale,
+		_screen.x * randf_range(0.15, 0.85),
 		lerpf(_shore_y - 100.0 * _scale, _far_y, power)) - HALF
 	_bobber.position = _front.rod_tip() - HALF
 	_bobber.modulate = Color.WHITE
@@ -397,7 +426,7 @@ func _finish(message: String, sound: String = "") -> void:
 	if sound != "":
 		Sfx.play(sound)
 	_set_state(State.READY)
-	_show_status(message + "\nSwipe up to cast again.")
+	_show_status(message + "\nTap Cast to try again.")
 
 
 func _set_state(new_state: State) -> void:
@@ -408,7 +437,8 @@ func _set_state(new_state: State) -> void:
 			_kill_tween()
 			_bobber.visible = false
 			_tension = 0.0
-			_show_status("Swipe up to cast")
+			_holding = false
+			_show_status("Tap Cast")
 		State.CASTING:
 			_show_status("")
 		State.WAITING:
@@ -416,7 +446,7 @@ func _set_state(new_state: State) -> void:
 		State.NIBBLE:
 			_show_status("Something's nibbling… wait for it")
 		State.BITE:
-			_show_status("BITE! Tap now!")
+			_show_status("BITE! Tap Reel!")
 			Sfx.play("bite")
 			_scenery.splash(_bobber_center())
 			_dip_bobber()
@@ -432,7 +462,7 @@ func _set_state(new_state: State) -> void:
 			_progress = START_PROGRESS
 			_surge_timer = 0.5
 			_click_timer = 0.0
-			_show_status("Hold to reel · let go when it's red")
+			_show_status("Hold Reel · let go when it's red")
 		State.RESULT:
 			_show_status("")
 
