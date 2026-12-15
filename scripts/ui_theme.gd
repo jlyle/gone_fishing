@@ -9,6 +9,8 @@ const PAPER := Color(0.949, 0.914, 0.831)        # #f2e9d4
 const ORANGE := Color(0.949, 0.584, 0.227)       # #f2953a
 const ORANGE_DARK := Color(0.851, 0.478, 0.133)  # #d97a22
 const TEAL := Color(0.184, 0.498, 0.561)         # #2f7f8f
+const BLUE := Color(0.165, 0.443, 0.859)         # #2a71db (Reel button)
+const DISABLED := Color(0.82, 0.8, 0.77)         # solid grey for disabled buttons
 const GOLD := Color(1.0, 0.851, 0.4)             # money
 const GREEN := Color(0.486, 0.784, 0.416)        # #7cc86a
 
@@ -44,7 +46,7 @@ static func build() -> Theme:
 	t.set_type_variation("SecondaryButton", "Button")
 	_button(t, "SecondaryButton", CREAM, INK, 30)
 	t.set_type_variation("ReelButton", "Button")
-	_button(t, "ReelButton", TEAL, Color.WHITE, 30)
+	_button(t, "ReelButton", BLUE, Color.WHITE, 30)
 	t.set_type_variation("CardButton", "Button")
 	_button(t, "CardButton", CREAM, INK, 28)
 	# Locked cards stay solid so the scenery doesn't show through
@@ -81,10 +83,10 @@ static func _button(t: Theme, type: String, bg: Color, fg: Color, radius: int) -
 	t.set_stylebox("hover", type, box(bg.lightened(0.08), radius, 0.22, 28, 16))
 	t.set_stylebox("pressed", type, box(bg.darkened(0.12), radius, 0.12, 28, 16))
 	t.set_stylebox("hover_pressed", type, box(bg.darkened(0.12), radius, 0.12, 28, 16))
-	t.set_stylebox("disabled", type, box(Color(bg, 0.5), radius, 0.0, 28, 16))
+	t.set_stylebox("disabled", type, box(DISABLED, radius, 0.12, 28, 16))
 	t.set_stylebox("focus", type, StyleBoxEmpty.new())
 	for state in ["font_color", "font_hover_color", "font_pressed_color",
 			"font_focus_color", "font_hover_pressed_color"]:
 		t.set_color(state, type, fg)
-	t.set_color("font_disabled_color", type, Color(fg, 0.6))
+	t.set_color("font_disabled_color", type, Color(INK, 0.45))
 	t.set_font("font", type, FONT_BOLD)
