@@ -17,6 +17,9 @@ After a `git pull` that adds new scripts or art, open the editor once (`godot -e
 - **Hold** to reel. Let go when the tension bar turns red. Tension at 100% snaps the line.
 - **Keep** a fish to sell it, or **Release** it. Either way it goes in the journal.
 - **Rods** from the tackle shop take more strain before snapping and reel faster. Big fish like gar and bowfin need one.
+- **Release** a fish to build a lucky streak (up to ×3 for 5 casts): faster bites, better odds at rare fish, and bigger sizes.
+- **Seasons** follow the real calendar. For example, crappie bite best in winter and bass in spring.
+- **Weekly tournament:** a new challenge every Monday with Bronze, Silver and Gold cash prizes. It's shown on the map screen.
 
 ## Layout
 
@@ -54,16 +57,40 @@ The game uses soft, flat, cozy art. The sky and water colors blend through the d
 
 ## Android export
 
-1. Install the Android SDK and JDK 17, then set their paths in Editor Settings → Export → Android.
-2. Project → Export → Add **Android**.
-3. Under **Resources → Filters to export non-resource files**, add `data/*.json`.
-   **Without this, the APK ships with no fish data.**
-4. Under **Permissions**, tick **Vibrate** for the bite buzz.
-5. For testing, use a debug keystore. You'll need a release keystore before uploading to Google Play.
+The export preset (`export_presets.cfg`) is already set up: Android, arm64, `data/*.json` included, vibrate permission, app icons, and the package name `com.jumpymouse.gonefishing`.
+
+### One-time setup (Fedora)
+
+1. **Java and adb:** `sudo dnf install java-25-openjdk-devel android-tools`.
+   Fedora 44 dropped JDK 21. Godot recommends JDK 17 but supports newer ones. If exporting fails with JDK 25,
+   install Temurin 17: `sudo dnf install adoptium-temurin-java-repository`, enable the repo, then `sudo dnf install temurin-17-jdk`.
+2. **Android SDK:** download "Command line tools only" from developer.android.com/studio and unzip it so you end up with `~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager`. Then run:
+   ```
+   ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$HOME/Android/Sdk \
+     "platform-tools" "build-tools;35.0.0" "platforms;android-35" "cmdline-tools;latest"
+   ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --licenses
+   ```
+   Don't use a distro-packaged Android SDK, because it's usually too old.
+3. **Export templates:** in Godot, go to **Editor → Manage Export Templates → Download and Install**.
+4. **Editor paths:** in **Editor → Editor Settings → Export → Android**, set:
+   - Java SDK Path: `/usr/lib/jvm/java-25-openjdk` (or `/usr/lib/jvm/temurin-17-jdk`)
+   - Android SDK Path: `/home/<you>/Android/Sdk`
+   - The debug keystore is normally filled in for you. If it's empty, create one with:
+     `keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/.android/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12`
+     and point **Debug Keystore** at it (user `androiddebugkey`, password `android`).
+
+### Phone setup
+
+On the phone, go to **Settings → About phone** and tap **Build number** seven times. Then turn on **Developer options → USB debugging**. Plug the phone in, tap **Allow** when asked, and check that `adb devices` lists it.
+
+### Build and install
+
+- **Quickest:** with the phone plugged in, click the Android button in the editor's top-right corner (one-click deploy).
+- **APK file:** run `mkdir -p builds`, then go to **Project → Export → Android → Export Project**, keep "Export With Debug" checked, and install with `adb install -r builds/gone_fishing.apk`.
+- **Google Play** needs a release keystore and an AAB (Gradle build). That's a later step.
 
 ## Next steps
 
 - [ ] Real art and recorded sounds
-- [ ] A reward for releasing fish
 - [ ] Tune `fight`, `REEL_SPEED`, rod stats and the tension rates
-- [ ] Seasons, weekly tournaments, a gator cameo
+- [ ] A gator cameo, boat upgrades, more spots

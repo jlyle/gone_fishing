@@ -896,30 +896,40 @@ def gen_fg_pier():
     save(s, "scenery", "fg_pier.png")
 
 
-def gen_props():
-    # Bobber 64x80: stem, red cap, white base, highlight
-    s, ctx = surface(64, 80)
-    cx, cy, r = 32, 50, 24
-    ctx.rectangle(cx - 2.5, 6, 5, 22)
+def draw_bobber(ctx, cx, cy, r, waterline=False):
+    """Red-and-white bobber centered at (cx, cy) with radius r.
+    With waterline=True only the part above cy + r*0.25 is drawn."""
+    ctx.save()
+    if waterline:
+        ctx.rectangle(cx - r * 2, cy - r * 3, r * 4, r * 3 + r * 0.25)
+        ctx.clip()
+    ctx.rectangle(cx - r * 0.1, cy - r * 1.8, r * 0.2, r * 0.95)
     ctx.set_source_rgba(*hexc("#2d2d2d"))
     ctx.fill()
-    g = cairo.RadialGradient(cx - 8, cy - 10, 2, cx, cy, r)
+    g = cairo.RadialGradient(cx - r * 0.33, cy - r * 0.42, r * 0.08, cx, cy, r)
     g.add_color_stop_rgba(0, 1, 1, 1, 1)
     g.add_color_stop_rgba(1, *hexc("#d9d6cc"))
     ctx.arc(cx, cy, r, 0, 2 * math.pi)
     ctx.set_source(g)
     ctx.fill()
-    g = cairo.RadialGradient(cx - 8, cy - 14, 2, cx, cy, r)
+    g = cairo.RadialGradient(cx - r * 0.33, cy - r * 0.58, r * 0.08, cx, cy, r)
     g.add_color_stop_rgba(0, *hexc("#ff6b55"))
     g.add_color_stop_rgba(1, *hexc("#c0281d"))
     ctx.arc(cx, cy, r, math.pi, 2 * math.pi)
     ctx.close_path()
     ctx.set_source(g)
     ctx.fill()
-    ctx.rectangle(cx - r, cy - 2, 2 * r, 4)
+    ctx.rectangle(cx - r, cy - r * 0.08, 2 * r, r * 0.16)
     ctx.set_source_rgba(*hexc("#2d2d2d", 0.5))
     ctx.fill()
-    soft_ellipse(ctx, cx - 9, cy - 11, 7, 4, (1, 1, 1, 0.9), 5)
+    soft_ellipse(ctx, cx - r * 0.38, cy - r * 0.46, r * 0.3, r * 0.17, (1, 1, 1, 0.9), 6)
+    ctx.restore()
+
+
+def gen_props():
+    # Bobber 64x80: stem, red cap, white base, highlight
+    s, ctx = surface(64, 80)
+    draw_bobber(ctx, 32, 50, 24)
     save(s, "props", "bobber.png")
 
     # Lily pads (two variants), 120x70
@@ -961,6 +971,74 @@ def gen_props():
         save(s, "props", f"lilypad_{k}.png")
 
 
+def gen_icons():
+    """App icons: a full icon plus Android adaptive foreground/background (432px)."""
+    def background(ctx, size):
+        hz = size * 0.46
+        g = cairo.LinearGradient(0, 0, 0, hz)
+        g.add_color_stop_rgba(0, *hexc("#7ec3ec"))
+        g.add_color_stop_rgba(1, *hexc("#ffd9b0"))
+        ctx.rectangle(0, 0, size, hz)
+        ctx.set_source(g)
+        ctx.fill()
+        soft_ellipse(ctx, size * 0.72, hz * 0.62, size * 0.2, size * 0.2, (1, 0.95, 0.8, 0.6))
+        ctx.arc(size * 0.72, hz * 0.62, size * 0.07, 0, 2 * math.pi)
+        ctx.set_source_rgba(1, 0.96, 0.82, 1)
+        ctx.fill()
+        rnd = random.Random(2)
+        ctx.set_source_rgba(*hexc("#4f8a5a"))
+        x = -20
+        while x < size + 20:
+            r = rnd.uniform(size * 0.04, size * 0.07)
+            ctx.arc(x, hz - r * 0.4, r, 0, 2 * math.pi)
+            ctx.close_path()
+            x += r * 1.2
+        ctx.rectangle(0, hz - size * 0.03, size, size * 0.03)
+        ctx.fill()
+        g = cairo.LinearGradient(0, hz, 0, size)
+        g.add_color_stop_rgba(0, *hexc("#8fc8d8"))
+        g.add_color_stop_rgba(1, *hexc("#2c7894"))
+        ctx.rectangle(0, hz, size, size - hz)
+        ctx.set_source(g)
+        ctx.fill()
+
+    def bobber(ctx, size, cx, cy, scale):
+        for i, rr in enumerate((0.36, 0.26, 0.17)):
+            ctx.save()
+            ctx.translate(cx, cy + size * 0.02)
+            ctx.scale(size * rr, size * rr * 0.32)
+            ctx.arc(0, 0, 1, 0, 2 * math.pi)
+            ctx.restore()
+            ctx.set_source_rgba(1, 1, 1, 0.25 + 0.2 * i)
+            ctx.set_line_width(size * 0.012)
+            ctx.stroke()
+        draw_bobber(ctx, cx, cy, 24 * scale, waterline=True)
+
+    # Full icon (also used as the project icon and Android's legacy icon)
+    n = 512
+    s, ctx = surface(n, n)
+    r = n * 0.22
+    ctx.new_sub_path()
+    ctx.arc(n - r, r, r, -math.pi / 2, 0)
+    ctx.arc(n - r, n - r, r, 0, math.pi / 2)
+    ctx.arc(r, n - r, r, math.pi / 2, math.pi)
+    ctx.arc(r, r, r, math.pi, 3 * math.pi / 2)
+    ctx.close_path()
+    ctx.clip()
+    background(ctx, n)
+    bobber(ctx, n, n * 0.5, n * 0.68, n / 64 * 0.42)
+    save(s, "ui", "icon.png")
+
+    # Adaptive icon layers: Android crops them into circles, squircles, etc.
+    n = 432
+    s, ctx = surface(n, n)
+    background(ctx, n)
+    save(s, "ui", "icon_background.png")
+    s, ctx = surface(n, n)
+    bobber(ctx, n, n * 0.5, n * 0.6, n / 64 * 0.3)
+    save(s, "ui", "icon_foreground.png")
+
+
 if __name__ == "__main__":
     gen_fish()
     gen_far_hills()
@@ -969,3 +1047,4 @@ if __name__ == "__main__":
     gen_fg_lake()
     gen_fg_pier()
     gen_props()
+    gen_icons()

@@ -1,0 +1,22 @@
+{
+  "tiers": ["Bronze", "Silver", "Gold"],
+  "list": [
+    {"id": "bass_bash", "title": "Bass Bash", "type": "biggest", "species": ["largemouth"],
+     "desc": "Land the biggest largemouth you can.", "tiers": [35, 45, 55], "prizes": [20, 40, 80]},
+    {"id": "panfish_frenzy", "title": "Panfish Frenzy", "type": "count",
+     "species": ["bluegill", "redear", "warmouth", "crappie"],
+     "desc": "Catch as many panfish as you can.", "tiers": [5, 12, 25], "prizes": [15, 35, 70]},
+    {"id": "speck_attack", "title": "Speck Attack", "type": "count", "species": ["crappie"],
+     "desc": "Crappie, crappie, crappie.", "tiers": [3, 7, 12], "prizes": [20, 40, 80]},
+    {"id": "night_owl", "title": "Night Owl", "type": "count", "times": ["night"],
+     "desc": "Catch fish after dark.", "tiers": [3, 8, 15], "prizes": [15, 35, 70]},
+    {"id": "early_bird", "title": "Early Bird", "type": "count", "times": ["dawn"],
+     "desc": "Catch fish at dawn.", "tiers": [3, 6, 10], "prizes": [15, 35, 70]},
+    {"id": "cat_fever", "title": "Cat Fever", "type": "biggest", "species": ["channel_catfish"],
+     "desc": "Biggest channel cat wins.", "tiers": [45, 58, 68], "prizes": [25, 50, 100]},
+    {"id": "grand_slam", "title": "Grand Slam", "type": "variety",
+     "desc": "Catch as many different species as you can.", "tiers": [3, 5, 7], "prizes": [20, 45, 90]},
+    {"id": "monster_hunt", "title": "Monster Hunt", "type": "count", "species": ["florida_gar", "bowfin"],
+     "desc": "Gar and bowfin only. Bring a stout rod.", "tiers": [1, 3, 6], "prizes": [30, 60, 120]}
+  ]
+}

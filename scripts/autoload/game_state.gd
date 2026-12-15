@@ -8,6 +8,9 @@ signal journal_updated(species_id: String)
 const SAVE_PATH := "user://save.json"
 ## 1 real second = 1 game minute, so a full day lasts 24 real minutes.
 const MINUTES_PER_REAL_SECOND := 1.0
+## Releasing a fish adds a luck stack (up to LUCK_MAX) good for LUCK_CASTS casts.
+const LUCK_MAX := 3
+const LUCK_CASTS := 5
 
 # Static data loaded from res://data/*.json
 var species: Dictionary = {}
@@ -15,6 +18,9 @@ var baits: Dictionary = {}
 var spots: Dictionary = {}
 var rods: Dictionary = {}
 var scenery: Dictionary = {}  # palette + layout shared with tools/mockup.py
+var seasons: Dictionary = {}
+var tournaments: Array = []
+var tier_names: Array = ["Bronze", "Silver", "Gold"]
 
 # Player progress
 var owned_rods: Array = ["cane_pole"]
@@ -26,6 +32,14 @@ var current_spot: String = "pond"
 var unlocked_spots: Array = ["pond"]
 var journal: Dictionary = {}  # species_id -> {"count": int, "best_cm": float}
 var game_minutes: float = 6.0 * 60.0  # start at 06:00
+var luck: int = 0
+var luck_casts: int = 0
+# Weekly tournament progress
+var tourney_week: int = -1
+var tourney_id: String = ""
+var tourney_value: float = 0.0
+var tourney_tier: int = 0  # medals already paid out
+var tourney_seen: Array = []  # species caught this week (for "variety")
 
 
 func _ready() -> void:
@@ -34,6 +48,10 @@ func _ready() -> void:
 	spots = _load_json("res://data/spots.json")
 	rods = _load_json("res://data/rods.json")
 	scenery = _load_json("res://data/scenery.json")
+	seasons = _load_json("res://data/seasons.json")
+	var tdata := _load_json("res://data/tournaments.json")
+	tournaments = tdata.get("list", [])
+	tier_names = tdata.get("tiers", tier_names)
 	get_tree().root.theme = UITheme.build()
 	load_game()
 
@@ -165,6 +183,139 @@ func buy_rod(rod_id: String) -> bool:
 	return true
 
 
+# --- Luck ----------------------------------------------------------------
+
+func add_luck() -> void:
+	luck = mini(LUCK_MAX, luck + 1)
+	luck_casts = LUCK_CASTS
+	save_game()
+
+
+## Call once per cast that used luck.
+func use_luck_cast() -> void:
+	if luck <= 0:
+		return
+	luck_casts -= 1
+	if luck_casts <= 0:
+		luck = 0
+		luck_casts = 0
+	save_game()
+
+
+# --- Seasons (follow the real calendar) -------------------------------------
+
+func season_id() -> String:
+	var month := int(Time.get_date_dict_from_system()["month"])
+	for id in seasons:
+		for m in seasons[id]["months"]:
+			if int(m) == month:
+				return str(id)
+	return "winter"
+
+
+func season() -> Dictionary:
+	return seasons.get(season_id(), {})
+
+
+func season_mult(species_id: String) -> float:
+	return float(season().get("fish", {}).get(species_id, 1.0))
+
+
+# --- Weekly tournament (Monday to Sunday, real calendar) --------------------
+
+func _days_since_epoch() -> int:
+	return int(Time.get_unix_time_from_system() / 86400.0)
+
+
+func week_index() -> int:
+	# Jan 1 1970 was a Thursday; +3 makes weeks start on Monday.
+	return floori((_days_since_epoch() + 3) / 7.0)
+
+
+func days_left_in_week() -> int:
+	return 7 - posmod(_days_since_epoch() + 3, 7)
+
+
+## This week's challenge. Rolls over (and resets progress) on Monday.
+func tournament() -> Dictionary:
+	if tournaments.is_empty():
+		return {}
+	var wk := week_index()
+	if wk != tourney_week or tourney_id == "":
+		tourney_week = wk
+		tourney_id = str(tournaments[posmod(hash(wk), tournaments.size())]["id"])
+		tourney_value = 0.0
+		tourney_tier = 0
+		tourney_seen = []
+		save_game()
+	for t in tournaments:
+		if str(t["id"]) == tourney_id:
+			return t
+	return {}
+
+
+## Counts a catch toward the tournament and pays out any medals reached.
+## Returns {"counted": bool, "tier": medals now held, "new_tier": bool, "prize": int}.
+func tournament_catch(species_id: String, size_cm: float, tod: String) -> Dictionary:
+	var result := {"counted": false, "tier": tourney_tier, "new_tier": false, "prize": 0}
+	var t := tournament()
+	if t.is_empty():
+		return result
+	var allowed: Array = t.get("species", [])
+	var times: Array = t.get("times", [])
+	if not allowed.is_empty() and not allowed.has(species_id):
+		return result
+	if not times.is_empty() and not times.has(tod):
+		return result
+	match str(t["type"]):
+		"biggest":
+			tourney_value = maxf(tourney_value, size_cm)
+		"count":
+			tourney_value += 1.0
+		"variety":
+			if not tourney_seen.has(species_id):
+				tourney_seen.append(species_id)
+			tourney_value = float(tourney_seen.size())
+	result["counted"] = true
+
+	var tiers: Array = t["tiers"]
+	var prizes: Array = t["prizes"]
+	var reached := tourney_tier
+	var prize := 0
+	while reached < tiers.size() and tourney_value >= float(tiers[reached]):
+		prize += int(prizes[reached])
+		reached += 1
+	if reached > tourney_tier:
+		tourney_tier = reached
+		money += prize
+		money_changed.emit(money)
+		result["new_tier"] = true
+		result["prize"] = prize
+	result["tier"] = tourney_tier
+	save_game()
+	return result
+
+
+## e.g. "41.2 cm  ·  Gold at 55 cm" or "Caught 3  ·  Silver at 7".
+func tournament_progress_text() -> String:
+	var t := tournament()
+	if t.is_empty():
+		return ""
+	var tiers: Array = t["tiers"]
+	var biggest := str(t["type"]) == "biggest"
+	var current: String
+	if biggest:
+		current = "Best %.1f cm" % tourney_value if tourney_value > 0.0 else "No entry yet"
+	elif str(t["type"]) == "variety":
+		current = "%d species" % int(tourney_value)
+	else:
+		current = "Caught %d" % int(tourney_value)
+	if tourney_tier >= tiers.size():
+		return current + "  ·  All medals won!"
+	var goal := "%d cm" % int(tiers[tourney_tier]) if biggest else "%d" % int(tiers[tourney_tier])
+	return "%s  ·  %s at %s" % [current, tier_names[tourney_tier], goal]
+
+
 # --- Spots ---------------------------------------------------------------
 
 func unlock_spot(spot_id: String) -> bool:
@@ -212,6 +363,13 @@ func save_game() -> void:
 		"current_spot": current_spot,
 		"unlocked_spots": unlocked_spots,
 		"journal": journal,
+		"luck": luck,
+		"luck_casts": luck_casts,
+		"tourney_week": tourney_week,
+		"tourney_id": tourney_id,
+		"tourney_value": tourney_value,
+		"tourney_tier": tourney_tier,
+		"tourney_seen": tourney_seen,
 		"owned_rods": owned_rods,
 		"current_rod": current_rod,
 		"game_minutes": game_minutes,
@@ -228,6 +386,13 @@ func load_game() -> void:
 	current_spot = str(data.get("current_spot", current_spot))
 	unlocked_spots = data.get("unlocked_spots", unlocked_spots)
 	journal = data.get("journal", journal)
+	luck = int(data.get("luck", luck))
+	luck_casts = int(data.get("luck_casts", luck_casts))
+	tourney_week = int(data.get("tourney_week", tourney_week))
+	tourney_id = str(data.get("tourney_id", tourney_id))
+	tourney_value = float(data.get("tourney_value", tourney_value))
+	tourney_tier = int(data.get("tourney_tier", tourney_tier))
+	tourney_seen = data.get("tourney_seen", tourney_seen)
 	owned_rods = data.get("owned_rods", owned_rods)
 	current_rod = str(data.get("current_rod", current_rod))
 	game_minutes = float(data.get("game_minutes", game_minutes))

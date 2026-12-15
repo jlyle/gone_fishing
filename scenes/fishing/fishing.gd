@@ -35,6 +35,7 @@ var _bobber: BobberArt
 var _spot_label: Label
 var _sub_label: Label
 var _money_label: Label
+var _luck_label: Label
 var _toast: PanelContainer
 var _status: Label
 var _bait_button: Button
@@ -58,6 +59,7 @@ var _rod_limit := 1.0
 var _rod_speed := 1.0
 var _bobber_rest := Vector2.ZERO
 var _shadow := 0.0
+var _cast_luck := 0
 
 
 func _ready() -> void:
@@ -119,8 +121,13 @@ func _build_ui() -> void:
 	money.offset_left = -200.0
 	money.offset_right = -20.0
 	money.offset_top = 24.0
+	var money_box := VBoxContainer.new()
+	money_box.add_theme_constant_override("separation", -4)
+	money.add_child(money_box)
 	_money_label = UI.label("", 30, UITheme.GOLD, true)
-	money.add_child(_money_label)
+	money_box.add_child(_money_label)
+	_luck_label = UI.label("", 18, UITheme.GREEN, true)
+	money_box.add_child(_luck_label)
 
 	# Status toast
 	_toast = UI.panel(&"Toast")
@@ -185,6 +192,8 @@ func _update_hud() -> void:
 	_spot_label.text = str(spot["name"])
 	_sub_label.text = "%s  ·  %s" % [GameState.clock_text(), GameState.rod()["name"]]
 	_money_label.text = "$ %d" % GameState.money
+	_luck_label.visible = GameState.luck > 0
+	_luck_label.text = "Lucky ×%d · %d left" % [GameState.luck, GameState.luck_casts]
 	_bait_button.text = "Bait: %s  ×%d" % [
 		GameState.bait_name(GameState.current_bait), GameState.bait_count(GameState.current_bait)]
 	_bait_button.disabled = state != State.READY
@@ -320,10 +329,12 @@ func _on_cast_landed(target: Vector2) -> void:
 	_bobber_rest = target
 	Sfx.play("plop")
 	_scenery.splash(_bobber_center())
+	_cast_luck = GameState.luck
 	_hooked_species = FishPicker.pick(
-		GameState.current_spot, GameState.current_bait, GameState.time_of_day())
+		GameState.current_spot, GameState.current_bait, GameState.time_of_day(), _cast_luck)
+	GameState.use_luck_cast()
 	var bite_speed := float(GameState.spots[GameState.current_spot].get("bite_speed", 1.0))
-	_timer = randf_range(2.0, 6.0) / bite_speed
+	_timer = randf_range(2.0, 6.0) / bite_speed / (1.0 + 0.25 * float(_cast_luck))
 	_set_state(State.WAITING)
 
 
@@ -368,16 +379,18 @@ func _land_fish() -> void:
 	_scenery.splash(_bobber_center())
 	_set_state(State.RESULT)
 	_bobber.visible = false
-	var size_cm := FishPicker.roll_size(_hooked_species, _cast_power)
+	var size_cm := FishPicker.roll_size(_hooked_species, _cast_power, _cast_luck)
 	var card: CatchCard = CatchCardScene.instantiate()
 	add_child(card)
 	card.show_catch(_hooked_species, size_cm)
 	card.closed.connect(_on_card_closed)
 
 
-func _on_card_closed(_kept: bool) -> void:
+func _on_card_closed(kept: bool) -> void:
 	_holding = false
 	_set_state(State.READY)
+	if not kept:
+		_show_status("Lucky streak ×%d for %d casts!" % [GameState.luck, GameState.luck_casts])
 
 
 func _finish(message: String, sound: String = "") -> void:

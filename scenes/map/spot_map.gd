@@ -46,6 +46,7 @@ func _process(_delta: float) -> void:
 func _build_cards() -> void:
 	for c in _list.get_children():
 		c.queue_free()
+	_list.add_child(_week_banner())
 	for id in GameState.spots:
 		_list.add_child(_spot_card(str(id)))
 
@@ -94,6 +95,46 @@ func _spot_card(id: String) -> Button:
 	tag.autowrap_mode = TextServer.AUTOWRAP_OFF  # wrapping in a row squeezes it to one letter wide
 	row.add_child(tag)
 	return b
+
+
+## This week's tournament and the current season.
+func _week_banner() -> PanelContainer:
+	var p := UI.panel()
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 4)
+	p.add_child(v)
+
+	var season := GameState.season()
+	var t := GameState.tournament()
+	if not t.is_empty():
+		var days := GameState.days_left_in_week()
+		var when := "THIS WEEK  ·  %d %s LEFT" % [days, "DAY" if days == 1 else "DAYS"]
+		v.add_child(_left(UI.label(when, 18, UITheme.TEAL, true)))
+		v.add_child(_left(UI.label(str(t["title"]), 34, UITheme.INK, true)))
+		v.add_child(_left(UI.label(str(t["desc"]), 22, Color(UITheme.INK, 0.7))))
+		v.add_child(_left(UI.label(GameState.tournament_progress_text(), 24, UITheme.ORANGE_DARK, true)))
+
+		var medals := HBoxContainer.new()
+		medals.add_theme_constant_override("separation", 22)
+		v.add_child(medals)
+		var colors := [Color(0.72, 0.45, 0.2), Color(0.5, 0.56, 0.62), Color(0.85, 0.65, 0.1)]
+		var prizes: Array = t["prizes"]
+		for i in range(prizes.size()):
+			var won := i < GameState.tourney_tier
+			var c: Color = colors[mini(i, colors.size() - 1)]
+			var m := UI.label("• %s $%d" % [GameState.tier_names[i], int(prizes[i])], 20, c if won else Color(c, 0.45), true)
+			m.autowrap_mode = TextServer.AUTOWRAP_OFF
+			medals.add_child(m)
+
+	if not season.is_empty():
+		v.add_child(UI.gap(6))
+		v.add_child(_left(UI.label("%s  ·  %s" % [season["name"], season["tagline"]], 20, Color(UITheme.INK, 0.6))))
+	return p
+
+
+func _left(l: Label) -> Label:
+	l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+	return l
 
 
 func _on_card(spot_id: String) -> void:
