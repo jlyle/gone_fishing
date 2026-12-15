@@ -23,6 +23,8 @@ window/size/viewport_width=720
 window/size/viewport_height=1280
 window/stretch/mode="canvas_items"
 window/stretch/aspect="expand"
+window/size/window_width_override=405
+window/size/window_height_override=720
 window/handheld/orientation=1
 
 [rendering]
