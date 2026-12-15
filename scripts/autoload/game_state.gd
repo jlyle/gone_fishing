@@ -316,6 +316,18 @@ func tournament_progress_text() -> String:
 	return "%s  ·  %s at %s" % [current, tier_names[tourney_tier], goal]
 
 
+## The equipped rod breaks: it's gone and the cane pole comes back out.
+## Returns the broken rod's name.
+func break_rod() -> String:
+	var rod_name := str(rod()["name"])
+	owned_rods.erase(current_rod)
+	current_rod = "cane_pole"
+	if not owned_rods.has("cane_pole"):
+		owned_rods.append("cane_pole")
+	save_game()
+	return rod_name
+
+
 # --- Spots ---------------------------------------------------------------
 
 func unlock_spot(spot_id: String) -> bool:

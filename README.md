@@ -12,9 +12,9 @@ After a `git pull` that adds new scripts or art, open the editor once (`godot -e
 ## How to play
 
 - **Cast** sends the bobber in a random direction and to a random distance. Far casts have a slightly better chance at bigger fish.
-- **Wait** while it nibbles. Pressing Reel too early spooks the fish. While you're waiting, **Reel in** pulls the line back.
+- **Wait** while it nibbles. Pressing Reel too early spooks the fish. While you're waiting, hold **Reel** to pull the bobber in bit by bit.
 - Tap **Reel** when you see "BITE!" to set the hook.
-- **Hold Reel** to bring the fish in. Let go when the tension bar turns red. Tension at 100% snaps the line.
+- **Hold Reel** to bring the fish in. A tension bar runs along the Reel button, and the button flashes red as the line nears breaking. Let go to ease off. At 100%, the line snaps, or a bought rod may break and leave you with the cane pole.
 - **Keep** a fish to sell it, or **Release** it. Either way it goes in the journal.
 - **Rods** from the tackle shop take more strain before snapping and reel faster. Big fish like gar and bowfin need one.
 - **Release** a fish to build a lucky streak (up to ×3 for 5 casts): faster bites, better odds at rare fish, and bigger sizes.
