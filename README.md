@@ -61,8 +61,9 @@ The export preset (`export_presets.cfg`) is already set up: Android, arm64, `dat
 
 ### One-time setup (Fedora)
 
-1. **Java and adb:** `sudo dnf install java-21-openjdk-devel android-tools`.
-   Godot recommends JDK 17, but newer JDKs are supported.
+1. **Java and adb:** `sudo dnf install java-25-openjdk-devel android-tools`.
+   Fedora 44 dropped JDK 21. Godot recommends JDK 17 but supports newer ones. If exporting fails with JDK 25,
+   install Temurin 17: `sudo dnf install adoptium-temurin-java-repository`, enable the repo, then `sudo dnf install temurin-17-jdk`.
 2. **Android SDK:** download "Command line tools only" from developer.android.com/studio and unzip it so you end up with `~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager`. Then run:
    ```
    ~/Android/Sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root=$HOME/Android/Sdk \
@@ -72,7 +73,7 @@ The export preset (`export_presets.cfg`) is already set up: Android, arm64, `dat
    Don't use a distro-packaged Android SDK, because it's usually too old.
 3. **Export templates:** in Godot, go to **Editor → Manage Export Templates → Download and Install**.
 4. **Editor paths:** in **Editor → Editor Settings → Export → Android**, set:
-   - Java SDK Path: `/usr/lib/jvm/java-21-openjdk`
+   - Java SDK Path: `/usr/lib/jvm/java-25-openjdk` (or `/usr/lib/jvm/temurin-17-jdk`)
    - Android SDK Path: `/home/<you>/Android/Sdk`
    - The debug keystore is normally filled in for you. If it's empty, create one with:
      `keytool -keyalg RSA -genkeypair -alias androiddebugkey -keypass android -keystore ~/.android/debug.keystore -storepass android -dname "CN=Android Debug,O=Android,C=US" -validity 9999 -deststoretype pkcs12`
