@@ -1,51 +1,57 @@
 extends Control
-## Species journal: the long-term collection goal.
+## Species journal: a two-column grid of fish cards. Uncaught fish are silhouettes.
 
 
 func _ready() -> void:
-	UI.background(self, Color(0.85, 0.80, 0.66))
+	UI.paper(self)
 	var vbox := UI.screen_vbox(self)
+	vbox.add_child(UI.label("Journal", 56, UITheme.INK, true))
 	var caught := GameState.journal.size()
-	var title := UI.label("Journal  %d / %d" % [caught, GameState.species.size()], 52)
-	title.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
-	vbox.add_child(title)
+	vbox.add_child(UI.label("%d of %d species caught" % [caught, GameState.species.size()], 26, UITheme.TEAL, true))
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	vbox.add_child(scroll)
-	var list := VBoxContainer.new()
-	list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	list.add_theme_constant_override("separation", 14)
-	scroll.add_child(list)
+	var grid := GridContainer.new()
+	grid.columns = 2
+	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	grid.add_theme_constant_override("h_separation", 16)
+	grid.add_theme_constant_override("v_separation", 16)
+	scroll.add_child(grid)
 
 	for id in GameState.species:
-		var s: Dictionary = GameState.species[id]
-		var text: String
-		if GameState.journal.has(id):
-			var e: Dictionary = GameState.journal[id]
-			var best := float(e["best_cm"])
-			text = "%s\nCaught %d   •   Best %.1f cm (%.1f in)\n%s" % [
-				s["name"], int(e["count"]), best, best / 2.54, s["blurb"]]
-		else:
-			text = "???\nNot caught yet"
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 16)
-		list.add_child(row)
-		var art := FishArt.new(id, Vector2(150, 70))
-		art.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		if not GameState.journal.has(id):
-			art.modulate = Color(0, 0, 0, 0.55)  # silhouette until caught
-		row.add_child(art)
-		var l := UI.label(text, 26)
-		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		l.add_theme_color_override("font_color", Color(0.2, 0.15, 0.1))
-		row.add_child(l)
-		list.add_child(HSeparator.new())
+		grid.add_child(_card(str(id)))
 
-	vbox.add_child(UI.button("Back", _back))
+	vbox.add_child(UI.button("Back", _back, 30, &"SecondaryButton"))
+
+
+func _card(id: String) -> PanelContainer:
+	var s: Dictionary = GameState.species[id]
+	var caught := GameState.journal.has(id)
+	var p := UI.panel(&"RowPanel")
+	p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 2)
+	p.add_child(v)
+
+	var art := FishArt.new(id, Vector2(250, 125))
+	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	if not caught:
+		art.modulate = Color(0.12, 0.16, 0.2, 0.35)  # silhouette until caught
+	v.add_child(art)
+
+	if caught:
+		var e: Dictionary = GameState.journal[id]
+		var best := float(e["best_cm"])
+		v.add_child(UI.label(str(s["name"]), 24, UITheme.INK, true))
+		v.add_child(UI.label("Best %.1f cm · %.1f in" % [best, best / 2.54], 19, UITheme.TEAL, true))
+		v.add_child(UI.label("Caught %d" % int(e["count"]), 19, Color(UITheme.INK, 0.6)))
+	else:
+		v.add_child(UI.label("???", 24, Color(UITheme.INK, 0.5), true))
+		v.add_child(UI.label("Not caught yet", 19, Color(UITheme.INK, 0.5)))
+	return p
 
 
 func _back() -> void:
-	get_tree().change_scene_to_file("res://scenes/map/spot_map.tscn")
+	Fade.go("res://scenes/map/spot_map.tscn")

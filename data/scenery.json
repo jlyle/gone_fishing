@@ -1,0 +1,32 @@
+{
+  "layout": {
+    "horizon": 0.25,
+    "far_hills_h": 150,
+    "near_trees_h": 110,
+    "fg_h": 520
+  },
+  "palette": {
+    "dawn": {
+      "sky_top": "#7d8fc9", "sky_low": "#ffc9a0", "far": "#c4a2b0", "near": "#6f6676",
+      "water_far": "#e9bfae", "water_near": "#4b6994", "tint": "#ffe8dc", "glint": 0.5
+    },
+    "day": {
+      "sky_top": "#6fb6e8", "sky_low": "#d6eef5", "far": "#a3c8b8", "near": "#4f8a5a",
+      "water_far": "#8fc8d8", "water_near": "#2c7894", "tint": "#ffffff", "glint": 0.8
+    },
+    "dusk": {
+      "sky_top": "#3f4b8c", "sky_low": "#f59a6b", "far": "#8f7194", "near": "#3e3f5c",
+      "water_far": "#de927c", "water_near": "#2c3c6c", "tint": "#d9c0cc", "glint": 0.45
+    },
+    "night": {
+      "sky_top": "#0b1330", "sky_low": "#2a3d70", "far": "#28385c", "near": "#16223c",
+      "water_far": "#2d4170", "water_near": "#0a142e", "tint": "#6c7aa8", "glint": 0.25
+    }
+  },
+  "spots": {
+    "pond": {"fg": "fg_pond.png", "bank_top": 196, "lily_pads": true, "lamps": []},
+    "lake": {"fg": "fg_lake.png", "bank_top": 206, "lily_pads": false, "lamps": []},
+    "pier": {"fg": "fg_pier.png", "bank_top": 212, "lily_pads": false,
+             "lamps": [[74, 92], [646, 92]]}
+  }
+}

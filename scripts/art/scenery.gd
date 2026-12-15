@@ -1,47 +1,47 @@
 class_name Scenery
 extends Control
-## Procedural placeholder scenery for the fishing screen: sky, treeline, water,
-## shore, and a few spot-specific touches (lily pads, reeds, pier lamps).
-## Colors follow the in-game time of day. Replace with real art later.
+## Back layer of a fishing spot: sky, sun/moon, hills, treeline, water,
+## reflections, lily pads, lamp light on the water, ripples and fish shadows.
+## Colors blend smoothly through the day using data/scenery.json.
+## The bank, rod, lamps and fireflies are drawn by SceneryFront on top.
 
-const SHORE_HEIGHT := 180.0
+## [minute of day, palette name]. Colors blend between neighbours.
+const KEYS := [
+	[0.0, "night"], [300.0, "night"], [390.0, "dawn"], [540.0, "day"],
+	[990.0, "day"], [1110.0, "dusk"], [1230.0, "night"], [1440.0, "night"],
+]
+const COLOR_KEYS := ["sky_top", "sky_low", "far", "near", "water_far", "water_near", "tint"]
+const PADS := [Vector2(0.15, 0.55), Vector2(0.8, 0.42), Vector2(0.62, 0.78), Vector2(0.3, 0.86), Vector2(0.9, 0.7)]
 const RIPPLE_LIFE := 1.2
 
-const PALETTE := {
-	"dawn": {"sky": Color(0.95, 0.70, 0.55), "trees": Color(0.18, 0.25, 0.22),
-		"deep": Color(0.30, 0.38, 0.55), "shallow": Color(0.55, 0.55, 0.65)},
-	"day": {"sky": Color(0.55, 0.78, 0.95), "trees": Color(0.16, 0.36, 0.18),
-		"deep": Color(0.10, 0.36, 0.55), "shallow": Color(0.25, 0.58, 0.70)},
-	"dusk": {"sky": Color(0.90, 0.50, 0.40), "trees": Color(0.12, 0.15, 0.15),
-		"deep": Color(0.25, 0.20, 0.40), "shallow": Color(0.55, 0.38, 0.48)},
-	"night": {"sky": Color(0.04, 0.05, 0.12), "trees": Color(0.02, 0.04, 0.05),
-		"deep": Color(0.03, 0.05, 0.14), "shallow": Color(0.08, 0.12, 0.25)},
-}
-const LIGHT := {"dawn": 0.85, "day": 1.0, "dusk": 0.7, "night": 0.4}
+static var _pal_cache: Dictionary = {}
 
 ## Set before adding to the tree.
 var spot_id := "pond"
+## Optional fish shadow under the water (set by the fishing screen).
+var shadow_pos := Vector2.ZERO
+var shadow_alpha := 0.0
 
 var _t := 0.0
 var _ripples: Array = []  # each: [Vector2 position, float age]
-var _stars: Array[Vector2] = []
-var _glints: Array[Vector3] = []  # x, y (0..1), speed
-var _features: Array[Vector3] = []  # spot decorations, 0..1 coords + size
-var _tree_heights := PackedFloat32Array()
+var _stars: Array[Vector3] = []
+var _glints: Array[Vector3] = []
+var _far_tex: Texture2D
+var _near_tex: Texture2D
+var _pad_tex: Array[Texture2D] = []
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_far_tex = load("res://assets/art/scenery/far_hills.png")
+	_near_tex = load("res://assets/art/scenery/near_trees.png")
+	_pad_tex = [load("res://assets/art/props/lilypad_0.png"), load("res://assets/art/props/lilypad_1.png")]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = hash(spot_id)
-	for i in range(40):
-		_stars.append(Vector2(rng.randf(), rng.randf()))
-	for i in range(14):
+	for i in range(70):
+		_stars.append(Vector3(rng.randf(), rng.randf(), rng.randf()))
+	for i in range(26):
 		_glints.append(Vector3(rng.randf(), rng.randf(), rng.randf_range(0.3, 1.0)))
-	for i in range(8):
-		_features.append(Vector3(rng.randf(), rng.randf(), rng.randf()))
-	for i in range(25):
-		_tree_heights.append(rng.randf())
 
 
 func _process(delta: float) -> void:
@@ -57,111 +57,179 @@ func splash(pos: Vector2) -> void:
 	_ripples.append([pos, 0.0])
 
 
-func water_bottom() -> float:
-	return size.y - SHORE_HEIGHT
+# --- Shared layout and palette ---------------------------------------------
 
+## Screen positions for a spot at a given view size.
+static func layout(spot: String, view: Vector2) -> Dictionary:
+	var lay: Dictionary = GameState.scenery["layout"]
+	var sp: Dictionary = GameState.scenery["spots"][spot]
+	var s := view.x / 720.0
+	var fg_h := float(lay["fg_h"]) * s
+	var fg_y := view.y - fg_h
+	return {
+		"scale": s,
+		"horizon": view.y * float(lay["horizon"]),
+		"fg_y": fg_y,
+		"fg_h": fg_h,
+		"shore_y": fg_y + float(sp["bank_top"]) * s,
+		"rod_tip": Vector2(view.x * 0.86, fg_y + 40.0 * s),
+	}
+
+
+## Current colors, blended by the in-game clock. Also "glint", "night", "dusk" (0..1).
+static func palette_now() -> Dictionary:
+	var m := GameState.game_minutes
+	var a: Array = KEYS[0]
+	var b: Array = KEYS[1]
+	for i in range(KEYS.size() - 1):
+		if m >= float(KEYS[i][0]) and m <= float(KEYS[i + 1][0]):
+			a = KEYS[i]
+			b = KEYS[i + 1]
+			break
+	var span := float(b[0]) - float(a[0])
+	var t := 0.0 if span <= 0.0 else (m - float(a[0])) / span
+	t = smoothstep(0.0, 1.0, t)
+	var pa := _palette(str(a[1]))
+	var pb := _palette(str(b[1]))
+	var out := {}
+	for k in COLOR_KEYS:
+		var ca: Color = pa[k]
+		var cb: Color = pb[k]
+		out[k] = ca.lerp(cb, t)
+	out["glint"] = lerpf(float(pa["glint"]), float(pb["glint"]), t)
+	out["night"] = lerpf(1.0 if str(a[1]) == "night" else 0.0, 1.0 if str(b[1]) == "night" else 0.0, t)
+	out["dusk"] = lerpf(1.0 if str(a[1]) == "dusk" else 0.0, 1.0 if str(b[1]) == "dusk" else 0.0, t)
+	return out
+
+
+static func _palette(tod: String) -> Dictionary:
+	if _pal_cache.has(tod):
+		return _pal_cache[tod]
+	var raw: Dictionary = GameState.scenery["palette"][tod]
+	var p := {}
+	for k in raw:
+		var v: Variant = raw[k]
+		if v is String:
+			p[k] = Color.html(v)
+		else:
+			p[k] = float(v)
+	_pal_cache[tod] = p
+	return p
+
+
+## Sun or moon position. z: 0 = none, 1 = sun, 2 = moon.
+static func celestial(view: Vector2, horizon: float) -> Vector3:
+	var m := GameState.game_minutes
+	if m >= 330.0 and m <= 1230.0:
+		var t := (m - 330.0) / 900.0
+		return Vector3(lerpf(view.x * 0.12, view.x * 0.88, t), horizon + 10.0 - sin(PI * t) * horizon * 0.55, 1.0)
+	var mt := fposmod(m - 1170.0, 1440.0) / 660.0
+	if mt <= 1.0:
+		return Vector3(lerpf(view.x * 0.12, view.x * 0.88, mt), horizon + 10.0 - sin(PI * mt) * horizon * 0.55, 2.0)
+	return Vector3.ZERO
+
+
+# --- Drawing ---------------------------------------------------------------
 
 func _draw() -> void:
 	var w := size.x
 	var h := size.y
-	var tod := GameState.time_of_day()
-	var pal: Dictionary = PALETTE[tod]
-	var light: float = LIGHT[tod]
-	var dark := 1.0 - light
-	var water_top := h * 0.12
-	var water_bot := h - SHORE_HEIGHT
-	var lamps_on := tod == "dusk" or tod == "night"
+	var L := layout(spot_id, size)
+	var s: float = L["scale"]
+	var horizon: float = L["horizon"]
+	var shore: float = L["shore_y"]
+	var p := palette_now()
+	var night: float = p["night"]
+	var sky_top: Color = p["sky_top"]
+	var sky_low: Color = p["sky_low"]
+	var near_col: Color = p["near"]
+	var tint: Color = p["tint"]
+	var glint: float = p["glint"]
 
 	# Sky and stars
-	draw_rect(Rect2(0.0, 0.0, w, water_top + 14.0), pal["sky"])
-	if tod == "night":
-		for s: Vector2 in _stars:
-			draw_circle(Vector2(s.x * w, s.y * water_top), 1.5, Color(1, 1, 1, 0.7))
+	Art.vgrad(self, Rect2(0.0, 0.0, w, horizon + 2.0), sky_top, sky_low)
+	if night > 0.01:
+		for st: Vector3 in _stars:
+			var tw := 0.6 + 0.4 * sin(_t * 2.0 + st.z * 20.0)
+			draw_circle(Vector2(st.x * w, st.y * horizon * 0.9), 0.6 + st.z * 1.2, Color(1, 1, 1, night * tw * 0.85))
 
-	# Water in bands, darker far away
-	var deep: Color = pal["deep"]
-	var shallow: Color = pal["shallow"]
-	var bands := 12
-	for i in range(bands):
-		var y0 := lerpf(water_top, water_bot, float(i) / float(bands))
-		var y1 := lerpf(water_top, water_bot, float(i + 1) / float(bands))
-		draw_rect(Rect2(0.0, y0, w, y1 - y0 + 1.0), deep.lerp(shallow, float(i) / float(bands - 1)))
+	# Sun or moon
+	var body := celestial(size, horizon)
+	var body_pos := Vector2(body.x, body.y)
+	var col_color := Color(1.0, 0.95, 0.8)
+	if body.z == 1.0:
+		var high := clampf((horizon - body.y) / (horizon * 0.55), 0.0, 1.0)
+		var sun := Color(1.0, 0.7, 0.45).lerp(Color(1.0, 0.98, 0.85), high)
+		col_color = sun
+		Art.glow(self, body_pos, 120.0 * s, sun, 0.45)
+		draw_circle(body_pos, 26.0 * s, sun)
+	elif body.z == 2.0:
+		var sky_at := sky_top.lerp(sky_low, clampf(body.y / horizon, 0.0, 1.0))
+		col_color = Color(0.95, 0.95, 1.0)
+		Art.glow(self, body_pos, 70.0 * s, Color(0.8, 0.85, 1.0), 0.25)
+		draw_circle(body_pos, 20.0 * s, Color(0.97, 0.95, 0.85))
+		draw_circle(body_pos + Vector2(9, -6) * s, 18.0 * s, sky_at)
 
-	# Far treeline
-	var trees := PackedVector2Array()
-	trees.append(Vector2(0.0, water_top + 14.0))
-	var n_trees := _tree_heights.size()
-	for i in range(n_trees):
-		var x := w * float(i) / float(n_trees - 1)
-		trees.append(Vector2(x, water_top - 8.0 - _tree_heights[i] * 36.0))
-	trees.append(Vector2(w, water_top + 14.0))
-	draw_colored_polygon(trees, pal["trees"])
+	# Distant hills, haze, treeline
+	var far_h := 150.0 * s
+	var near_h := 110.0 * s
+	draw_texture_rect(_far_tex, Rect2(0.0, horizon - far_h + 6.0 * s, w, far_h), false, p["far"])
+	Art.vgrad(self, Rect2(0.0, horizon - 60.0 * s, w, 60.0 * s), Color(sky_low, 0.0), Color(sky_low, 0.55))
+	draw_texture_rect(_near_tex, Rect2(0.0, horizon - near_h + 4.0 * s, w, near_h), false, near_col)
 
-	# Spot decorations on the water
-	if spot_id == "pond":
-		for p: Vector3 in _features:
-			var c := Vector2(p.x * w, lerpf(water_top + 90.0, water_bot - 60.0, p.y))
-			draw_set_transform(c, 0.0, Vector2(1.0, 0.5))
-			draw_circle(Vector2.ZERO, 16.0 + p.z * 12.0, Color(0.22, 0.50, 0.22).darkened(dark))
-			if p.z > 0.7:
-				draw_circle(Vector2(4.0, -3.0), 6.0, Color(0.95, 0.6, 0.75).darkened(dark))
-			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-	elif spot_id == "pier":
-		for x: float in [w * 0.3, w * 0.7]:
-			draw_rect(Rect2(x - 7.0, water_bot - 40.0, 14.0, 44.0), Color(0.30, 0.22, 0.14).darkened(dark))
-		if lamps_on:
-			for lx: float in [w * 0.15, w * 0.85]:
-				draw_set_transform(Vector2(lx, water_bot - 150.0), 0.0, Vector2(1.0, 0.55))
-				for k in range(5):
-					draw_circle(Vector2.ZERO, 50.0 + float(k) * 30.0, Color(1.0, 0.9, 0.55, 0.06))
-				draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+	# Water, with the treeline reflected
+	Art.vgrad(self, Rect2(0.0, horizon, w, h - horizon), p["water_far"], p["water_near"])
+	draw_set_transform(Vector2(0.0, horizon + 2.0), 0.0, Vector2(1.0, -0.6))
+	draw_texture_rect(_near_tex, Rect2(0.0, -near_h, w, near_h), false, Color(near_col, 0.35))
+	draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
-	# Sun glints drifting across the water
+	# Shimmering column under the sun or moon
+	if body.z > 0.0:
+		var strength := 0.3 if body.z == 1.0 else 0.22
+		for i in range(22):
+			var f := float(i) / 22.0
+			var y := horizon + 8.0 * s + f * f * 420.0 * s
+			var cw := (60.0 - 40.0 * f) * s * (0.6 + 0.5 * sin(_t * 1.7 + float(i) * 2.3))
+			var cx := body.x + sin(_t * 1.1 + float(i)) * 10.0 * s
+			draw_rect(Rect2(cx - cw * 0.5, y, cw, (2.0 + 2.0 * f) * s), Color(col_color, strength * (1.0 - f)))
+
+	# Drifting glints
 	for g: Vector3 in _glints:
-		var gx := fposmod(g.x * w + _t * g.z * 16.0, w + 40.0) - 20.0
-		var gy := lerpf(water_top + 30.0, water_bot - 20.0, g.y)
-		draw_line(Vector2(gx, gy), Vector2(gx + 14.0 + g.z * 10.0, gy), Color(1, 1, 1, 0.08 + 0.12 * light), 2.0)
+		var gx := fposmod(g.x * w + _t * g.z * 12.0, w + 40.0) - 20.0
+		var gy := lerpf(horizon + 30.0 * s, shore - 20.0 * s, g.y)
+		var a := (0.1 + 0.15 * glint) * (0.5 + 0.5 * sin(_t * 1.5 + g.x * 30.0))
+		draw_rect(Rect2(gx, gy, (10.0 + 16.0 * g.z) * s, 2.0 * s), Color(1, 1, 1, a))
+	draw_rect(Rect2(0.0, horizon, w, 2.0), Color(1, 1, 1, 0.25))
+
+	# Fish shadow sneaking up on the bait
+	if shadow_alpha > 0.01:
+		draw_set_transform(shadow_pos, 0.0, Vector2(1.0, 0.4))
+		draw_circle(Vector2.ZERO, 34.0 * s, Color(0.02, 0.05, 0.08, 0.28 * shadow_alpha))
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
+
+	# Lily pads bobbing gently
+	var sp: Dictionary = GameState.scenery["spots"][spot_id]
+	if bool(sp.get("lily_pads", false)):
+		for i in range(PADS.size()):
+			var pd: Vector2 = PADS[i]
+			var py := horizon + (shore - horizon) * pd.y + sin(_t * 0.8 + float(i)) * 2.0 * s
+			var sc := (0.5 + 0.6 * pd.y) * s
+			draw_texture_rect(_pad_tex[i % 2], Rect2(w * pd.x - 60.0 * sc, py - 35.0 * sc, 120.0 * sc, 70.0 * sc), false, tint)
+
+	# Warm lamp light on the water
+	var lamps := maxf(night, float(p["dusk"]) * 0.8)
+	if lamps > 0.01:
+		for lamp: Array in sp.get("lamps", []):
+			var center := Vector2(float(lamp[0]) * s, float(L["fg_y"]) + (float(sp["bank_top"]) - 40.0) * s)
+			draw_set_transform(center, 0.0, Vector2(1.0, 0.4))
+			Art.glow(self, Vector2.ZERO, 200.0 * s, Color(1.0, 0.85, 0.5), 0.35 * lamps)
+			draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
 
 	# Ripples (flattened circles)
 	for r: Array in _ripples:
 		var pos: Vector2 = r[0]
 		var age: float = r[1]
-		var a := clampf(1.0 - age / RIPPLE_LIFE, 0.0, 1.0)
-		draw_set_transform(pos, 0.0, Vector2(1.0, 0.45))
-		draw_arc(Vector2.ZERO, 10.0 + age * 45.0, 0.0, TAU, 40, Color(1, 1, 1, 0.55 * a), 2.0)
+		var fade := clampf(1.0 - age / RIPPLE_LIFE, 0.0, 1.0)
+		draw_set_transform(pos, 0.0, Vector2(1.0, 0.4))
+		draw_arc(Vector2.ZERO, (10.0 + age * 45.0) * s, 0.0, TAU, 40, Color(1, 1, 1, 0.55 * fade), 2.0)
 		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE)
-
-	# Reeds stand in front of the water at the lake
-	if spot_id == "lake":
-		var reed := Color(0.30, 0.42, 0.18).darkened(dark)
-		for i in range(_features.size()):
-			var p: Vector3 = _features[i]
-			var base_x := (p.x * 0.16 if i % 2 == 0 else 0.84 + p.x * 0.16) * w
-			for k in range(4):
-				var bx := base_x + float(k) * 7.0
-				var tip := Vector2(bx + sin(_t * 1.5 + float(i + k)) * 4.0, water_bot - 70.0 - p.z * 60.0 - float(k) * 6.0)
-				draw_line(Vector2(bx, water_bot + 6.0), tip, reed, 3.0)
-				if k == 1:
-					draw_line(tip + Vector2(0, 6), tip + Vector2(0, 22), Color(0.40, 0.26, 0.14).darkened(dark), 6.0)
-
-	# Shore: wooden pier deck, or dirt bank with grass
-	if spot_id == "pier":
-		draw_rect(Rect2(0.0, water_bot, w, SHORE_HEIGHT), Color(0.48, 0.35, 0.22).darkened(dark))
-		var y := water_bot + 6.0
-		while y < h:
-			draw_line(Vector2(0.0, y), Vector2(w, y), Color(0.30, 0.20, 0.12).darkened(dark), 3.0)
-			y += 34.0
-		for lx: float in [w * 0.15, w * 0.85]:
-			draw_rect(Rect2(lx - 4.0, water_bot - 165.0, 8.0, 175.0), Color(0.2, 0.2, 0.22))
-			var bulb := Color(1.0, 0.92, 0.6) if lamps_on else Color(0.6, 0.6, 0.6)
-			draw_circle(Vector2(lx, water_bot - 168.0), 11.0, bulb)
-	else:
-		draw_rect(Rect2(0.0, water_bot, w, SHORE_HEIGHT), Color(0.36, 0.28, 0.17).darkened(dark))
-		var grass := PackedVector2Array()
-		grass.append(Vector2(0.0, water_bot + 30.0))
-		var n := 36
-		for i in range(n + 1):
-			var x := w * float(i) / float(n)
-			grass.append(Vector2(x, water_bot + (-8.0 if i % 2 == 0 else 6.0)))
-		grass.append(Vector2(w, water_bot + 30.0))
-		draw_colored_polygon(grass, Color(0.27, 0.48, 0.20).darkened(dark))

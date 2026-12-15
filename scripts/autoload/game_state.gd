@@ -14,6 +14,7 @@ var species: Dictionary = {}
 var baits: Dictionary = {}
 var spots: Dictionary = {}
 var rods: Dictionary = {}
+var scenery: Dictionary = {}  # palette + layout shared with tools/mockup.py
 
 # Player progress
 var owned_rods: Array = ["cane_pole"]
@@ -32,6 +33,8 @@ func _ready() -> void:
 	baits = _load_json("res://data/baits.json")
 	spots = _load_json("res://data/spots.json")
 	rods = _load_json("res://data/rods.json")
+	scenery = _load_json("res://data/scenery.json")
+	get_tree().root.theme = UITheme.build()
 	load_game()
 
 
@@ -57,7 +60,11 @@ func time_of_day() -> String:
 
 
 func clock_text() -> String:
-	return "%02d:%02d" % [hour(), int(game_minutes) % 60]
+	var h := hour()
+	var h12 := h % 12
+	if h12 == 0:
+		h12 = 12
+	return "%d:%02d %s" % [h12, int(game_minutes) % 60, "AM" if h < 12 else "PM"]
 
 
 # --- Money ---------------------------------------------------------------

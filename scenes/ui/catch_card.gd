@@ -6,6 +6,7 @@ extends Control
 signal closed(kept: bool)
 
 var _value := 0
+var _card: PanelContainer
 
 
 func _ready() -> void:
@@ -20,7 +21,7 @@ func show_catch(species_id: String, size_cm: float) -> void:
 	_value = GameState.sell_value(species_id, size_cm)
 
 	var dim := ColorRect.new()
-	dim.color = Color(0, 0, 0, 0.6)
+	dim.color = Color(0.03, 0.05, 0.08, 0.6)
 	add_child(dim)
 	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
@@ -28,32 +29,44 @@ func show_catch(species_id: String, size_cm: float) -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
-	var panel := PanelContainer.new()
-	panel.custom_minimum_size = Vector2(600, 0)
-	center.add_child(panel)
-
-	var margin := MarginContainer.new()
-	for side in ["left", "right", "top", "bottom"]:
-		margin.add_theme_constant_override("margin_" + side, 32)
-	panel.add_child(margin)
+	_card = PanelContainer.new()
+	_card.custom_minimum_size = Vector2(640, 0)
+	center.add_child(_card)
 
 	var vbox := VBoxContainer.new()
-	vbox.add_theme_constant_override("separation", 16)
-	margin.add_child(vbox)
+	vbox.add_theme_constant_override("separation", 10)
+	_card.add_child(vbox)
 
 	if is_new:
-		vbox.add_child(UI.label("NEW SPECIES!", 30))
-	var art := FishArt.new(species_id, Vector2(380, 170))
+		vbox.add_child(UI.label("NEW SPECIES!", 24, UITheme.ORANGE_DARK, true))
+	elif is_record:
+		vbox.add_child(UI.label("NEW PERSONAL BEST!", 24, UITheme.ORANGE_DARK, true))
+	else:
+		vbox.add_child(UI.label("Nice catch", 24, UITheme.TEAL, true))
+
+	var art := FishArt.new(species_id, Vector2(520, 260))
 	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	vbox.add_child(art)
-	vbox.add_child(UI.label(str(data["name"]), 52))
-	vbox.add_child(UI.label("%.1f cm  (%.1f in)" % [size_cm, size_cm / 2.54], 36))
-	if is_record and not is_new:
-		vbox.add_child(UI.label("New personal best!", 30))
-	vbox.add_child(UI.label(str(data["blurb"]), 26))
-	vbox.add_child(UI.button("Keep  —  sell for $%d" % _value, _on_keep))
+	vbox.add_child(UI.label(str(data["name"]), 48, UITheme.INK, true))
+	vbox.add_child(UI.label("%.1f cm  ·  %.1f in" % [size_cm, size_cm / 2.54], 30, UITheme.TEAL, true))
+	vbox.add_child(UI.label(str(data["blurb"]), 24, Color(UITheme.INK, 0.7)))
+	vbox.add_child(UI.gap(8))
+
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 16)
+	vbox.add_child(row)
 	# TODO: give release a reward (reputation, lucky streak, etc.)
-	vbox.add_child(UI.button("Release", _on_release))
+	var release := UI.button("Release", _on_release, 30, &"SecondaryButton")
+	release.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(release)
+	var keep := UI.button("Keep  $%d" % _value, _on_keep, 30)
+	keep.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(keep)
+
+	# Gentle pop-in
+	modulate = Color(1, 1, 1, 0)
+	var tw := create_tween()
+	tw.tween_property(self, "modulate:a", 1.0, 0.2)
 
 
 func _on_keep() -> void:
