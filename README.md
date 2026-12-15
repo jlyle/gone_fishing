@@ -7,6 +7,8 @@ A cozy bank-fishing game for Android, built with Godot 4.4+.
 1. Open Godot 4.4 or newer → **Import** → pick this folder's `project.godot`.
 2. Press **F5**. On desktop the mouse acts as your finger.
 
+After a `git pull` that adds new scripts or art, open the editor once (`godot -e`) or run `godot --headless --import` before running the game from the terminal. Otherwise new classes show up as "not declared".
+
 ## How to play
 
 - **Swipe up** on the water to cast. A longer swipe casts farther and gives a slightly better chance at bigger fish.

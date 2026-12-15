@@ -61,7 +61,6 @@ func _spot_card(id: String) -> Button:
 	b.pressed.connect(_on_card.bind(id))
 	if not unlocked and GameState.money < price:
 		b.disabled = true
-		b.modulate = Color(1, 1, 1, 0.75)
 
 	var box := VBoxContainer.new()
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -91,7 +90,9 @@ func _spot_card(id: String) -> Button:
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
 	var tag_text := "Fish here  ›" if unlocked else "Unlock  $%d" % price
-	row.add_child(UI.label(tag_text, 24, UITheme.TEAL if unlocked else UITheme.ORANGE_DARK, true))
+	var tag := UI.label(tag_text, 24, UITheme.TEAL if unlocked else UITheme.ORANGE_DARK, true)
+	tag.autowrap_mode = TextServer.AUTOWRAP_OFF  # wrapping in a row squeezes it to one letter wide
+	row.add_child(tag)
 	return b
 
 
